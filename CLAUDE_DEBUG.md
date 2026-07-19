@@ -1,9 +1,11 @@
 ## 文档说明
 * 该文档用于手动测试、记录情况后, 交给 claude code 进行问题排查、修复
 
-## Debug
+## Debug 流程
+* Info → Analyze → Solution → Judge → Plan → Fix → Review → Test
+
 1. 读取测试记录
-    * @dev-log/2026-07/phase01-驱动管理与退出清理/test08.md
+    * @dev-log/2026-07/phase01-驱动管理与退出清理/test09-key.md
     * 控制台输出、浏览器反应
 2. 多个 AnalyzeAgent 从多维度解读测试记录, 向你汇报分析
     * Terminal 输出的格式是否整齐、信息是否清晰

@@ -1,0 +1,111 @@
+文件: src/main/java/com/github/existed_name/courseevaluationautofiller/core/ProcessCleaner.java (新增)
+      src/main/java/com/github/existed_name/courseevaluationautofiller/core/util/PathUtils.java (新增)
+      src/main/java/com/github/existed_name/courseevaluationautofiller/core/EdgeProfileResolver.java (新增)
+      src/main/java/com/github/existed_name/courseevaluationautofiller/core/SeleniumManagerCacheResolver.java (新增)
+      src/main/java/com/github/existed_name/courseevaluationautofiller/config/SystemConfig.java (修改)
+feat( v1.0.1_phase01_infra ): Phase01 基础设施 — 进程清理、路径工具、ASCII 配置目录解析
+
+* ProcessCleaner — 封装 Windows taskkill
+  - 支持按进程名、PID、命令行标记、父 PID 结束进程
+  - 避免全局限杀无关 Edge/WebDriver 进程
+  - 捕获子进程 GBK 输出，UTF-8 转码后打印，修复控制台乱码
+
+* PathUtils — ASCII 路径判断、目录可写性检测
+
+* EdgeProfileResolver — 中文用户名 ASCII 路径重定向
+  - 非 ASCII 路径时重定向到持久化 ASCII 目录（C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile）
+  - 不复制文件，Edge 在独立目录创建新 profile
+  - SingletonLock 并发保护
+  - 首次使用需手动登录一次，登录态持久保留
+
+* SeleniumManagerCacheResolver — SE_CACHE_PATH 缓存路径检查与警告
+
+* SystemConfig
+  - 新增 ENABLE_ASCII_PROFILE_REDIRECT、PERSISTENT_ASCII_PROFILE_DIR
+  - 新增 LOGIN_POLL_INTERVAL_SECONDS、LOGIN_POLL_MAX_FIRST_RUN_ATTEMPTS、LOGIN_POLL_MAX_FAST_ATTEMPTS
+
+────────────────────────────────────────────
+
+文件: pom.xml (修改)
+      src/main/resources/msedgedriver.exe (删除)
+      src/main/java/com/github/existed_name/courseevaluationautofiller/core/BrowserManager.java (修改)
+      src/main/java/com/github/existed_name/courseevaluationautofiller/AutoEvaluationMain.java (修改)
+refactor( v1.0.1_phase01_core ): 驱动管理迁移 Selenium Manager，ASCII 持久化目录方案，登录轮询，退出清理
+
+* 驱动管理
+  - 删除内嵌 msedgedriver.exe，改用 Selenium Manager 自动发现/下载驱动
+  - 避免内嵌驱动版本固定导致 Edge 自动升级后不兼容
+  - 不再每次启动在 %TEMP% 残留驱动文件
+
+* ASCII 持久化目录方案（替代 v1.0.0 的全局杀 Edge 方案）
+  - v1.0.0 启动前 taskkill /F /IM msedge.exe 全局杀 Edge → 关闭用户所有窗口
+  - Phase01 改为独立持久化 ASCII 目录 → 不杀用户 Edge，不干扰用户正常浏览
+  - 首次使用在新窗口手动登录一次，之后登录态持久保留
+  - 根因分析：v1.0.0 能"直连中文路径"是因为先杀了所有 Edge 进程释放了 SingletonLock
+    真正的问题不是中文路径，而是 Edge 的 user-data-dir 排他锁
+
+* 登录轮询
+  - AutoEvaluationMain 用 waitForLogin() 替代 verifyLoginStatus()
+  - quickCheckLogin() 临时设 implicitlyWait=0 做瞬时检查，不阻塞
+  - 首次运行轮询 5 分钟（60次×5秒），给用户充足手动登录时间
+  - 非首次运行快速检查 50 秒（10次×5秒），首次命中即通过
+  - 每分钟输出等待进度，超时输出中文诊断 + 可行建议
+
+* 浏览器启动
+  - --no-sandbox 改为默认启用（与 v1.0.0 一致）
+  - --disable-dev-shm-usage 恢复启用
+  - 删除 AUTO_RETRY_NO_SANDBOX 回退重试逻辑，简化 configureBrowser()
+  - 启动失败输出中文诊断信息 + 四条可行建议
+
+* 退出清理
+  - 始终结束本次 JVM 产生的 msedgedriver.exe（按父 PID 匹配）
+  - 仅 closeBrowser=true 时结束 scoped Edge 进程 + driver.quit()
+  - 持久化 ASCII 目录始终保留（登录态不能丢）
+
+* 测试发现 9 个问题，已逐一修复
+  - test08 根因：SingletonLock 锁冲突 → 改回 ASCII 重定向
+  - taskkill 输出乱码 → GBK→UTF-8 转码
+  - ProcessCleaner.matchesImage endsWith 误匹配 → 精确匹配
+  - verifyLoginStatus/closeBrowser 死代码 → 删除
+  - killProcess 与 runTaskkill 代码重复 → 委托
+
+────────────────────────────────────────────
+
+文件: CLAUDE.md (修改)
+      docs/Tech-Details.md (修改)
+      docs/Release-Notes.md (新增)
+      .gitignore (修改)
+docs: 同步 v1.0.1-phase01 技术文档
+
+* Tech-Details.md
+  - 更新 Selenium Manager 自动管理驱动章节
+  - 替换"ASCII 临时配置目录复制方案"为"持久化 ASCII 目录方案"
+  - 删除 FORCE_KILL_EDGE_PROCESS、AUTO_RETRY_NO_SANDBOX 等已删除常量的引用
+  - 更新 BrowserManager、EdgeProfileResolver 职责描述
+  - 更新进程清理、登录态复用、配置项说明
+
+* CLAUDE.md
+  - 同步 EdgeProfileResolver 描述（持久化 ASCII 目录，不复制）
+  - 同步 SystemConfig 功能开关列表
+  - 同步 BrowserManager 退出清理描述
+
+* Release-Notes.md — 新增 v1.0.1 发布说明
+
+────────────────────────────────────────────
+
+文件: dev-log/2026-07/phase01-驱动管理与退出清理/ (新增)
+      CLAUDE_DEBUG.md (修改)
+      CLAUDE_IMPL.md (修改)
+      CLAUDE_BEFORE_COMMIT.md (新增)
+      CLAUDE_COMMIT.md (新增)
+      dependency-reduced-pom.xml (修改)
+docs( v1.0.1_phase01_dev-log ): Phase01 测试记录与工作流文档
+
+* 开发日志 test01-test09
+  - test01-test08：多轮调试记录
+  - test09-key：关键转折点，全部 4 个 SubTest 通过
+
+* 工作流文档
+  - CLAUDE_BEFORE_COMMIT.md：提交前检查清单
+  - CLAUDE_COMMIT.md：commit message 编写规范
+  - 更新 CLAUDE_DEBUG.md、CLAUDE_IMPL.md 流程

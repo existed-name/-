@@ -6,7 +6,7 @@
 * 方向: **轻量级、极简方案、体验友好**
 
 ## 实现流程
-* Question/Plan → Impl → Review → Test → Debug → commit
+* Question/Plan → Impl → Review → Test → Debug → Docs → commit
 
 1. Question/Plan
     * @CLAUDE_OVERALL_PLAN.md 记录了该版本全局规划、该阶段初步实施计划
@@ -31,7 +31,13 @@
     * 我来手动运行代码, 记录程序输出、浏览器运行情况
 5. Debug
     * Test 后我们再来看, 现在不考虑
-6. Commit
+6. Docs
+    * 完善相关文档
+    * 比如
+      - @docs/Tech-Details.md 技术文档
+      - @CLAUDE_OVERALL_PLAN.md 规划文档
+      - @docs/Project-Summary.md
+7. Commit
     * 等我确认该阶段测试通过后, 我们再来整理 commit message
 
 ## 开发约束
