@@ -66,12 +66,12 @@
 |---|---|---|
 | Java | 21 | 开发语言，`maven.compiler.source/target = 21` |
 | Selenium WebDriver | 4.40.0 | 浏览器自动化核心框架 |
-| selenium-edge-driver | 4.40.0 | Microsoft Edge 专用驱动封装 |
+| selenium-java | 4.40.0 | Selenium 聚合依赖，自动传递各浏览器驱动及 Selenium Manager |
 | Microsoft Edge | 最新稳定版 | 目标浏览器 |
 | Maven | — | 构建工具 |
 | Maven Shade Plugin | 3.6.1 | 打包所有依赖为可执行 Fat JAR |
 | SLF4J-simple | 2.0.17 | 消除 Selenium 日志门面警告 |
-| msedgedriver.exe | 内嵌于 `resources/` | Edge WebDriver 二进制，运行时自动解压 |
+| Selenium Manager | 随 Selenium 自动下载 | 自动发现/下载匹配版本的 EdgeDriver，无需内嵌二进制 |
 
 ### 1.1 Java 21
 
@@ -119,7 +119,11 @@ Selenium 提供了统一的浏览器自动化 API。本项目只使用 Edge，�
 项目选择 Edge 而非 Chrome，主要因为：
 - 目标用户群体通常使用 Windows 默认浏览器 Edge；
 - 复用 Edge 用户数据目录即可直接继承教务系统登录态；
-- `msedgedriver.exe` 与 Edge 浏览器版本需匹配，因此将驱动内嵌到 JAR 中分发。
+- Selenium Manager 会自动下载与当前 Edge 浏览器版本匹配的 `msedgedriver.exe`，无需手动维护或内嵌驱动。
+
+需要注意：
+- Edge 133+ 引入 AppCompat 兼容性层，可能在自动化启动时触发自动重启动，导致 WebDriver 会话丢失。本项目通过 `--edge-skip-compat-layer-relaunch` 参数禁用该行为。
+- 当 Windows 用户名包含非 ASCII 字符时，Edge 默认用户数据目录路径也会包含非 ASCII 字符，可能导致 `DevToolsActivePort file doesn't exist` 启动失败。本项目将 `user-data-dir` 重定向到持久化 ASCII 目录来解决。
 
 ### 1.4 Maven Shade Plugin（Fat JAR）
 
@@ -178,7 +182,10 @@ AutoEvaluationMain (应用层/编排层)
 | 类 | 文件 | 职责 |
 |---|---|---|
 | `AutoEvaluationMain` | `AutoEvaluationMain.java` | 唯一入口，按四阶段编排主流程，含错误恢复 |
-| `BrowserManager` | `core/BrowserManager.java` | 驱动解压、进程清理、浏览器启动、登录验证、资源释放 |
+| `BrowserManager` | `core/BrowserManager.java` | 浏览器启动、登录轮询、user-data-dir 路径管理、资源释放 |
+| `EdgeProfileResolver` | `core/EdgeProfileResolver.java` | 解析 user-data-dir，决定是否重定向到持久化 ASCII 目录（不复制文件） |
+| `SeleniumManagerCacheResolver` | `core/SeleniumManagerCacheResolver.java` | 检查 Selenium Manager 缓存路径是否可能因中文路径异常 |
+| `ProcessCleaner` | `core/ProcessCleaner.java` | 封装 Windows taskkill 结束浏览器及驱动进程 |
 | `NavigationService` | `core/NavigationService.java` | 点击菜单、进入问卷、等待页面加载完成 |
 | `DataExtractor` | `core/DataExtractor.java` | 解析评价列表，检测“全部完成”状态 |
 | `FormFiller` | `core/FormFiller.java` | 填写单选题、评语、提交问卷 |
@@ -251,39 +258,43 @@ DataExtractor 提取 CourseEvaluation 列表
 
 ## 3. 浏览器环境管理
 
-### 3.1 驱动内嵌与临时解压
+### 3.1 Selenium Manager 自动管理驱动
 
-为了做到“一个 JAR 包独立运行”，`msedgedriver.exe` 被内嵌到 `src/main/resources/` 中。程序启动时，`BrowserManager.loadEdgeDriverPath()` 将其拷贝到系统临时目录，再设置 `webdriver.edge.driver` 系统属性。
+旧版本为了“一个 JAR 包独立运行”，将 `msedgedriver.exe` 内嵌到 `src/main/resources/` 中，启动时拷贝到 `%TEMP%`。这会带来两个问题：
+
+1. 内嵌驱动版本固定，Edge 自动升级后容易版本不匹配；
+2. 每次启动都在 `%TEMP%` 生成新的临时文件，造成大量缓存残留。
+
+Phase 1 改为使用 Selenium 4.6+ 内置的 **Selenium Manager**：
+
+- 不再内嵌 `msedgedriver.exe`；
+- `new EdgeDriver(options)` 时，Selenium Manager 会自动检测本地 Edge 版本并下载/复用对应驱动；
+- 驱动缓存统一由 Selenium Manager 管理，避免 `%TEMP%` 堆积。
+
+相关代码：
 
 ```java
-// BrowserManager.java:82-94
-private String loadEdgeDriverPath() throws IOException {
-    // 1. 获取 JAR 内部的资源流
-    InputStream inputStream = BrowserManager.class.getResourceAsStream("/msedgedriver.exe");
+// BrowserManager.java
+private void configureBrowser() throws InterruptedException {
+    this.resolvedProfile = EdgeProfileResolver.resolve(originalUserDataDir);
+    this.currentUserDataDir = resolvedProfile.userDataDir();
+    this.isFirstRun = resolvedProfile.isFirstRun();
 
-    // 2. 在系统临时目录下创建一个临时文件
-    File tempDriver = File.createTempFile("msedgedriver", ".exe");
-    tempDriver.deleteOnExit(); // 程序退出时自动删除
-
-    // 3. 将资源流拷贝到临时文件
-    Files.copy(inputStream, tempDriver.toPath(), StandardCopyOption.REPLACE_EXISTING);
-
-    return tempDriver.getAbsolutePath();
+    try {
+        startEdgeDriver(buildEdgeOptions(currentUserDataDir));
+        System.out.println("   [配置] 浏览器已启动(配置: " + EDGE_PROFILE + ")");
+    } catch (WebDriverException e) {
+        System.err.println("❌ 浏览器启动失败");
+        throw e;
+    }
 }
 ```
-
-流程说明：
-1. 通过类加载器读取 `/msedgedriver.exe` 字节流；
-2. 在 `%TEMP%` 创建临时 `.exe` 文件；
-3. 使用 `Files.copy(..., REPLACE_EXISTING)` 覆盖写入；
-4. 调用 `deleteOnExit()` 保证 JVM 退出时自动清理；
-5. 设置系统属性 `webdriver.edge.driver`，让 Selenium 找到驱动。
 
 ### 3.2 Edge 启动配置
 
 ```java
-// BrowserManager.java:99-126
-private void configureBrowser() {
+// BrowserManager.java
+private EdgeOptions buildEdgeOptions(String userDataDir) {
     EdgeOptions options = new EdgeOptions();
 
     // 反自动化检测
@@ -295,22 +306,22 @@ private void configureBrowser() {
     options.addArguments("--start-maximized");
     options.addArguments("--remote-allow-origins=*");
 
-    // 复用用户配置（Cookie、缓存、登录状态）
-    options.addArguments("user-data-dir=" + loadUserDataDir());
-    options.addArguments("profile-directory=" + EDGE_PROFILE);
+    // 跳过 Edge 133+ AppCompat 层自动重启动
+    options.addArguments(EDGE_SKIP_COMPAT_LAYER_RELAUNCH_ARG);
 
-    // 稳定性配置
+    // 默认启用 --no-sandbox（与 v1.0.0 行为一致）
     options.addArguments("--no-sandbox");
     options.addArguments("--disable-dev-shm-usage");
 
-    this.driver = new EdgeDriver(options);
+    // 用户配置目录
+    options.addArguments("--user-data-dir=" + userDataDir);
+    options.addArguments("--profile-directory=" + EDGE_PROFILE);
 
-    // 设置等待策略
-    driver.manage().timeouts().implicitlyWait(IMPLICIT_WAIT_TIMEOUT);
-    this.wait = new WebDriverWait(driver, EXPLICIT_WAIT_TIMEOUT);
-    ...
+    return options;
 }
 ```
+
+`--no-sandbox` 默认启用，直接绕过沙箱限制，不再需要回退重试。
 
 #### 3.2.1 反自动化检测
 
@@ -330,7 +341,7 @@ options.addArguments("--start-maximized");
 #### 3.2.2 用户数据目录复用
 
 ```java
-// BrowserManager.java:133-141
+// BrowserManager.java
 private String loadUserDataDir() {
     String username = System.getProperty("user.name");
     System.out.println("👲 当前系统用户名: " + username);
@@ -344,27 +355,101 @@ private String loadUserDataDir() {
 - 通过 `profile-directory=Default` 指定使用默认配置文件；
 - Cookie、LocalStorage、登录 Session 都会被复用，从而跳过登录/验证码。
 
-### 3.3 进程清理
+#### 3.2.3 非 ASCII 用户名的持久化 ASCII 目录方案
 
-如果已有 Edge 进程占用用户数据目录，Selenium 会启动失败。因此启动前强制结束相关进程：
+Windows 下 Chromium/Edge 对包含非 ASCII 字符的 `user-data-dir` 路径存在兼容性缺陷。当用户名为中文时，默认用户数据目录形如：
+
+```
+C:\Users\我的用户名\AppData\Local\Microsoft\Edge\User Data
+```
+
+启动 Edge 时，WebDriver 可能无法在该中文路径下正常创建 DevTools 会话，抛出：
+
+```
+session not created: DevToolsActivePort file doesn't exist
+```
+
+**旧版尝试**：将原配置中的 `Local State` 与 `Default` 复制到 ASCII 临时目录，但 `Default/Cookies` 等文件被 Edge 独占锁定，复制失败率极高。
+
+**最终方案**：不复制文件，而是将 `user-data-dir` 重定向到一个固定的纯 ASCII 持久化目录（默认 `C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile`）。Edge 在此独立目录下自动初始化全新 profile，用户首次手动登录教务系统后，登录态（Cookie）持久保留在该目录中，后续运行直接使用。
+
+该工作由 `EdgeProfileResolver` 完成：
 
 ```java
-// BrowserManager.java:57-66
-private void killEdgeProcesses() throws IOException {
-    System.out.println("   [系统] 正在清理 Edge 进程...");
-    try {
-        Runtime.getRuntime().exec("taskkill /F /IM msedge.exe");
-        Runtime.getRuntime().exec("taskkill /F /IM msedgedriver.exe");
-        System.out.println("   [系统] 进程清理完成");
-    } catch (IOException e) {
-        System.err.println("   [警告] 进程清理失败: " + e.getMessage());
+// EdgeProfileResolver.java
+public static ResolvedProfile resolve(String originalUserDataDir) {
+    if (isOriginalAscii || !ENABLE_ASCII_PROFILE_REDIRECT) {
+        return new ResolvedProfile(originalUserDataDir, false, false);
     }
+
+    Path persistentDir = Path.of(PERSISTENT_ASCII_PROFILE_DIR);
+    boolean isFirstRun = !Files.exists(persistentDir.resolve(EDGE_PROFILE));
+
+    // 并发保护：检查 SingletonLock
+    if (Files.exists(persistentDir.resolve("SingletonLock"))) {
+        throw new IllegalStateException("持久化配置目录已被占用");
+    }
+
+    // 确保目录可写
+    PathUtils.ensureWritableAsciiDirectory(persistentDir);
+
+    return new ResolvedProfile(persistentDir.toString(), true, isFirstRun);
 }
 ```
 
-- `/F`：强制结束；
-- `/IM`：按镜像名（进程名）匹配；
-- 结束后等待 2 秒，确保文件句柄释放。
+关键点：
+- 不复制任何文件，`EdgeProfileResolver` 只做路径选择；
+- `ENABLE_ASCII_PROFILE_REDIRECT = true` 控制开关；
+- 持久化 ASCII 目录默认 `C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile`；
+- 首次使用判断：检查 `Default` 子目录是否存在，决定登录轮询策略（首次 5 分钟等待，非首次快速检查）；
+- 并发保护：检测 `SingletonLock` 文件，防止多个实例同时使用同一目录；
+- `--no-sandbox` 默认启用，不再需要回退重试；
+- 持久化目录始终不删除（登录态需保留）。
+
+### 3.3 Selenium Manager 缓存路径检查
+
+Selenium Manager 默认将驱动下载到用户主目录下的 `.cache/selenium`。若该路径包含非 ASCII 字符，驱动下载或解压阶段也可能失败。`SeleniumManagerCacheResolver` 在启动前检查环境变量 `SE_CACHE_PATH`：
+
+- 若未设置且用户主目录含非 ASCII 字符，输出警告并建议设置为 `C:\ProgramData\SeleniumCache`；
+- 若已设置但含非 ASCII 字符，同样提示改为 ASCII 路径；
+- 若已设置为 ASCII 路径，输出确认信息。
+
+注意：Java 运行时无法可靠修改当前进程环境变量供 Selenium Manager 读取，因此只能提醒用户手动设置。
+
+### 3.4 进程清理
+
+Phase 1 将进程清理逻辑抽取到独立的 `ProcessCleaner` 工具类，统一封装 `taskkill` 调用，并等待执行结果：
+
+```java
+// ProcessCleaner.java
+private static boolean runTaskkill(String... args) {
+    Process process = new ProcessBuilder(command)
+            .redirectErrorStream(true)
+            .start();
+    boolean finished = process.waitFor(KILL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+    // 以 GBK 解码子进程输出，通过 UTF-8 控制台打印，避免乱码
+    try (var reader = new BufferedReader(
+            new InputStreamReader(process.getInputStream(), "GBK"))) {
+        String line;
+        while ((line = reader.readLine()) != null) {
+            System.out.println("   [系统] " + line.trim());
+        }
+    }
+    ...
+}
+```
+
+- 不使用 `inheritIO()`，改为手动捕获子进程输出并以 GBK 解码后通过 UTF-8 System.out 打印，避免乱码；
+- 支持按进程名、PID、命令行标记、父 PID 定向结束进程，避免全局限杀无关 Edge/WebDriver；
+- `/F`：强制结束；`/IM`：按镜像名匹配。
+
+启动时：只清理上一轮残留的孤儿 `msedgedriver.exe`，不杀用户现有 Edge 窗口（持久化方案不需要占用原始 user-data-dir）。
+
+退出时由 `BrowserManager.cleanup(boolean)` 控制：
+- 始终结束本次 JVM 产生的 `msedgedriver.exe`（通过父 PID 匹配）；
+- 仅当 `AUTO_CLOSE_BROWSER = true` 时才结束使用本次 `user-data-dir` 的 `msedge.exe`；
+- 持久化 ASCII 配置目录始终不删除（登录态需保留）。
 
 ---
 
@@ -375,49 +460,45 @@ private void killEdgeProcesses() throws IOException {
 传统 Selenium 脚本每次运行都需要重新输入账号密码甚至验证码。本项目通过复用 Edge 用户数据目录来保持登录态：
 
 ```java
-// BrowserManager.java:112-114
-options.addArguments("user-data-dir=" + loadUserDataDir());
-options.addArguments("profile-directory=" + EDGE_PROFILE);
+// BrowserManager.java
+options.addArguments("--user-data-dir=" + currentUserDataDir);
+options.addArguments("--profile-directory=" + EDGE_PROFILE);
 ```
 
 关键点：
-1. 用户首次在普通 Edge 中手动登录教务系统；
-2. 登录 Cookie 与 Session 保存在 `User Data\Default` 目录；
-3. Selenium 启动时加载同一数据目录，直接继承登录态；
-4. 需确保 Edge 没有开启“关闭时清理浏览数据”。
+1. 若用户名不含非 ASCII 字符，直接复用用户日常 Edge 的 `User Data\Default` 目录中的登录态；
+2. 若用户名含非 ASCII 字符，user-data-dir 重定向到持久化 ASCII 目录（`C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile`），Edge 以全新状态启动；
+3. 首次使用时需在打开的 Edge 窗口中手动登录一次教务系统，登录态（Cookie）保存在持久化目录中；
+4. 后续运行直接使用已保存的登录态，无需再次登录。
 
 ### 4.2 登录验证策略
 
-进入首页后，通过多元素并行检测判断登录是否成功：
+进入首页后，通过轮询检测登录状态（`waitForLogin()` 替代了旧版单次检查的 `verifyLoginStatus()`）：
 
 ```java
-// BrowserManager.java:160-177
-public boolean verifyLoginStatus() {
-    System.out.println("🔍 正在验证登录状态...");
+// BrowserManager.java
+public boolean waitForLogin() {
+    int maxAttempts = isFirstRun ? LOGIN_POLL_MAX_FIRST_RUN_ATTEMPTS : LOGIN_POLL_MAX_FAST_ATTEMPTS;
 
-    // 策略1：检查登录成功标识
-    for (String xpath : LOGIN_SUCCESS_INDICATORS) {
-        try {
-            WebElement element = wait.until(
-                ExpectedConditions.presenceOfElementLocated(By.xpath(xpath))
-            );
-            if (element.isDisplayed()) {
-                System.out.println("   [成功] 检测到登录标识: " + xpath);
-                System.out.println("✅ 登录状态验证通过\n");
-                return true;
-            }
-        } catch (Exception e) {
-            continue;
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (quickCheckLogin()) {
+            return true;
         }
+        Thread.sleep(LOGIN_POLL_INTERVAL_SECONDS * 1000);
     }
-    ...
+    // 超时 ...
 }
 ```
+
+轮询策略根据是否首次使用持久化 ASCII 目录而分化：
+- **首次运行**：轮询最多 60 次 x 5 秒 = 5 分钟，等待用户手动完成登录；
+- **非首次运行**：轮询最多 10 次 x 5 秒 = 50 秒，快速验证已有登录态。
+
+`quickCheckLogin()` 将隐式等待临时设为 `Duration.ZERO`，只检查当前 DOM 状态不阻塞，避免每次轮询都等待 5 秒。
 
 `SystemConfig.LOGIN_SUCCESS_INDICATORS` 包含 5 种备用方案：
 
 ```java
-// SystemConfig.java:50-56
 public static final String[] LOGIN_SUCCESS_INDICATORS = {
     "//*[@id='navAccountLink']",
     "//a[contains(normalize-space(.), '评价')]",
@@ -430,7 +511,6 @@ public static final String[] LOGIN_SUCCESS_INDICATORS = {
 任一元素可见即认为已登录。若全部失败，则进一步检测是否在登录页：
 
 ```java
-// SystemConfig.java:59-63
 public static final String[] LOGIN_PAGE_INDICATORS = {
     "//input[@id='username']",
     "//input[@type='password']",
@@ -1012,7 +1092,7 @@ public final class SystemConfig {
 - 导航 XPath：`XPATH_EVALUATION_MENU`、`EVALUATION_PAGE_INDICATORS` 等；
 - 列表提取：`XPATH_EVALUATION_TABLE`、`XPATH_ALL_COMPLETED_INDICATORS`、`XPATH_EVAL_BUTTON` 等；
 - 问卷填写：`XPATH_QUESTIONNAIRE_TABLE`、`XPATH_ALL_OPTION_CELLS`、`XPATH_OPTION_VERY_SATISFIED`、`XPATH_COMMENT_TEXTAREA`、`XPATH_SUBMIT_BUTTON`；
-- 行为开关：`AUTO_CLOSE_BROWSER`、`FORCE_KILL_EDGE_PROCESS`、`DEFAULT_COMMENT`、`SHORT_DELAY`。
+- 行为开关：`AUTO_CLOSE_BROWSER`、`ENABLE_ASCII_PROFILE_REDIRECT`、`DEFAULT_COMMENT`、`SHORT_DELAY`；
 
 ### 10.2 可调整项说明
 
@@ -1021,7 +1101,11 @@ public final class SystemConfig {
 | `TARGET_URL` | 教务系统首页 URL | 适配其他学校时需修改 |
 | `DEFAULT_COMMENT` | 默认评语 | 可改为自定义评语 |
 | `AUTO_CLOSE_BROWSER` | 结束后是否关闭浏览器 | 调试时设为 `false` |
-| `FORCE_KILL_EDGE_PROCESS` | 启动前是否强制结束 Edge | 若不想关闭已有 Edge 窗口可设为 `false` |
+| `ENABLE_ASCII_PROFILE_REDIRECT` | 是否将非 ASCII user-data-dir 重定向到持久化 ASCII 目录 | 中文用户名场景必须保持 `true` |
+| `PERSISTENT_ASCII_PROFILE_DIR` | 持久化 ASCII 配置目录路径 | 默认 `C:\Users\Public\...`，有需要可改到其他盘 |
+| `LOGIN_POLL_MAX_FIRST_RUN_ATTEMPTS` | 首次运行登录轮询最大次数（×5秒） | 默认 60 次 = 5 分钟 |
+| `LOGIN_POLL_MAX_FAST_ATTEMPTS` | 非首次运行登录快速检查次数 | 默认 10 次 = 50 秒 |
+| `EDGE_SKIP_COMPAT_LAYER_RELAUNCH_ARG` | Edge 133+ AppCompat 兼容性层跳过参数 | 保持默认即可 |
 | `EXPLICIT_WAIT_TIMEOUT` | 显式等待超时 | 网络慢时适当增大 |
 | 各 XPath 数组 | 元素定位备用方案 | 页面结构变化时维护 |
 
@@ -1056,8 +1140,9 @@ public final class SystemConfig {
 
 构建产物包含：
 - 项目字节码；
-- `selenium-java`、`selenium-edge-driver`、`slf4j-simple` 等所有依赖；
-- `msedgedriver.exe` 资源文件。
+- `selenium-java`（含 `selenium-edge-driver`、`selenium-manager` 等）及所有传递依赖；
+- `slf4j-simple` 等日志门面依赖；
+- 运行时首次启动会自动下载 `msedgedriver.exe` 到 Selenium Manager 缓存目录。
 
 ### 11.2 运行 Fat JAR
 
@@ -1068,7 +1153,8 @@ java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
 运行前需确保：
 1. 已安装 Java 21；
 2. 已在 Edge 中登录教务系统；
-3. Edge 未开启“关闭时清理浏览数据”。
+3. Edge 未开启“关闭时清理浏览数据”；
+4. 若 Windows 用户名为非 ASCII 字符，建议预先设置环境变量 `SE_CACHE_PATH=C:\SeleniumCache`（避免 Selenium Manager 默认缓存路径含中文导致驱动下载异常）。
 
 ### 11.3 Windows 控制台 UTF-8 处理
 
@@ -1192,7 +1278,7 @@ this.wait = new WebDriverWait(driver, EXPLICIT_WAIT_TIMEOUT);     // 10秒
 
 ### 13.3 忘记关闭 Edge 导致用户数据目录被占用
 
-运行前若 Edge 已打开，`user-data-dir` 可能被锁定，导致 Selenium 启动失败。本项目通过 `FORCE_KILL_EDGE_PROCESS` 在启动前清理进程。
+若用户已在正常 Edge 中打开教务系统，Selenium 可能因 session 冲突无法正常操作。本项目使用独立 user-data-dir（持久化 ASCII 目录或默认目录），不与用户正常 Edge 冲突。启动前只清理孤儿 `msedgedriver.exe`，不杀用户 Edge 窗口。
 
 ### 13.4 元素在 iframe 内
 
@@ -1212,9 +1298,9 @@ driver.switchTo().defaultContent(); // 切回主文档
 
 本项目通过以下技术方案实现了稳定、高效的自动化评教：
 
-1. **零配置分发**：`msedgedriver.exe` 内嵌到 JAR，运行时自动解压到临时目录；
-2. **登录保持**：复用 Edge 用户数据目录，避免每次重新登录；
-3. **浏览器适配**：Edge 反检测配置 + 进程清理 + Windows UTF-8 控制台处理；
+1. **零配置分发**：Selenium Manager 自动管理 `msedgedriver.exe`，无需内嵌二进制；
+2. **登录保持**：复用 Edge 用户数据目录，中文用户名下通过持久化 ASCII 目录绕过路径兼容性缺陷；
+3. **浏览器适配**：Edge 反检测配置 + `ProcessCleaner` 精准进程清理（按 user-data-dir / 父 PID）+ `--edge-skip-compat-layer-relaunch` + `--no-sandbox` 默认启用 + 持久化 ASCII 目录方案；
 4. **元素定位**：多 XPath 备用 + `normalize-space` + 文本/属性组合定位，适应动态页面；
 5. **等待策略**：隐式等待兜底 + 显式等待精确控制，配合 URL/DOM 双重验证；
 6. **数据模型**：Java 21 `record` 简化不可变课程信息模型；
