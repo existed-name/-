@@ -16,13 +16,57 @@ import java.time.Duration;
 public final class SystemConfig {
 
     private SystemConfig() {
-        throw new UnsupportedOperationException("Utility class");
+        throw new UnsupportedOperationException("工具类禁止实例化");
     }
 
     // ==================== 系统路径配置 ====================
 
     /** Edge 配置文件名 */
     public static final String EDGE_PROFILE = "Default";
+
+    /** Edge 浏览器进程名（用于进程清理） */
+    public static final String EDGE_PROCESS_NAME = "msedge.exe";
+
+    /** Edge 驱动进程名（用于进程清理） */
+    public static final String EDGE_DRIVER_PROCESS_NAME = "msedgedriver.exe";
+
+    /**
+     * Edge 133+ 兼容性参数。
+     * 新版 Edge 在检测到 AppCompat 问题时可能自动重启自身，导致 WebDriver 会话失效。
+     * 加入该参数可跳过兼容性层重启动，确保自动化稳定连接。
+     */
+    public static final String EDGE_SKIP_COMPAT_LAYER_RELAUNCH_ARG = "--edge-skip-compat-layer-relaunch";
+
+    /** Selenium Manager 缓存路径环境变量名 */
+    public static final String SELENIUM_MANAGER_CACHE_ENV_VAR = "SE_CACHE_PATH";
+
+    // ==================== 中文用户名 ASCII 路径方案 ====================
+
+    /**
+     * 当用户名包含非 ASCII 字符时，是否将 user-data-dir 重定向到纯 ASCII 持久目录。
+     * 默认开启。关闭后若用户名含中文，Edge 的 DevTools 协议将因路径编码问题启动失败。
+     */
+    public static final boolean ENABLE_ASCII_PROFILE_REDIRECT = true;
+
+    /**
+     * 纯 ASCII 持久配置目录的默认路径。
+     * 当用户名含非 ASCII 字符时，程序会在此目录下创建独立的 Edge profile，
+     * 而不是试图从用户正常 Edge 目录复制（复制方案因 Cookies 文件被锁而不可行）。
+     *
+     * <p>为何选此路径：
+     * <ul>
+     *   <li>{@code C:\Users\Public\} 所有用户可写，不需要管理员权限；</li>
+     *   <li>纯 ASCII，避免 DevTools 协议路径编码问题；</li>
+     *   <li>目录名带有项目标识，用户不会误删。</li>
+     * </ul>
+     *
+     * <p>首次使用：Edge 将以全新状态启动，用户需手动登录一次教务系统。
+     * 后续使用：登录态持久保留，直接进入已登录状态。
+     *
+     * <p>如需更改（如放到 D 盘），修改此常量即可。
+     */
+    public static final String PERSISTENT_ASCII_PROFILE_DIR =
+            "C:\\Users\\Public\\Course-Evaluation-AutoFiller-Edge-Profile";
 
     // ==================== 业务 URL 配置 ====================
 
@@ -43,6 +87,23 @@ public final class SystemConfig {
 
     /** 页面初始加载等待（毫秒）- 仅用于浏览器启动后 */
     public static final long INITIAL_LOAD_DELAY = 3000;
+
+    // ==================== 登录轮询配置 ====================
+
+    /** 登录状态轮询间隔（秒） */
+    public static final long LOGIN_POLL_INTERVAL_SECONDS = 5;
+
+    /**
+     * 首次运行登录轮询最大次数（60次 × 5秒 = 5分钟）。
+     * 首次运行时 Edge 使用全新 profile，需等待用户手动完成登录。
+     */
+    public static final int LOGIN_POLL_MAX_FIRST_RUN_ATTEMPTS = 60;
+
+    /**
+     * 非首次运行登录快速检查最大次数（10次 × 5秒 = 50秒）。
+     * 与旧版 verifyLoginStatus 的超时语义保持一致。
+     */
+    public static final int LOGIN_POLL_MAX_FAST_ATTEMPTS = 10;
 
     // ==================== 登录状态检测配置 ====================
 
@@ -193,10 +254,7 @@ public final class SystemConfig {
     // ==================== 行为控制开关 ====================
 
     /** 是否自动关闭浏览器（调试时建议设为false） */
-    public static boolean AUTO_CLOSE_BROWSER = false;
-
-    /** 强制清理 Edge 进程 */
-    public static final boolean FORCE_KILL_EDGE_PROCESS = true;
+    public static final boolean AUTO_CLOSE_BROWSER = false;
 
     /** 评语内容 */
     public static final String DEFAULT_COMMENT = "无";
