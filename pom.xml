@@ -12,30 +12,28 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- 版本集中管理：驱动、构建插件、日志门面 -->
         <selenium.version>4.40.0</selenium.version>
+        <maven.shade.plugin.version>3.6.1</maven.shade.plugin.version>
+        <slf4j.version>2.0.17</slf4j.version>
     </properties>
 
 
     <dependencies>
-        <!-- Selenium WebDriver核心依赖 -->
+        <!-- Selenium WebDriver 聚合依赖：自动传递各浏览器驱动及 Selenium Manager -->
         <dependency>
             <groupId>org.seleniumhq.selenium</groupId>
             <artifactId>selenium-java</artifactId>
             <version>${selenium.version}</version>
         </dependency>
 
-        <!-- EdgeDriver专用驱动（可选，Selenium 4已内置，但显式声明更明确） -->
-        <dependency>
-            <groupId>org.seleniumhq.selenium</groupId>
-            <artifactId>selenium-edge-driver</artifactId>
-            <version>${selenium.version}</version>
-        </dependency>
-
-        <!-- SLF4J日志门面（避免Selenium的日志警告） -->
+        <!-- SLF4J 日志门面（避免 Selenium 的日志警告） -->
+        <!-- 注意：Phase 3 会迁移到 logback-classic，届时替换此依赖 -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
-            <version>2.0.17</version>
+            <version>${slf4j.version}</version>
         </dependency>
     </dependencies>
 
@@ -44,7 +42,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>${maven.shade.plugin.version}</version>
                 <executions>
                     <execution>
                         <phase>package</phase>

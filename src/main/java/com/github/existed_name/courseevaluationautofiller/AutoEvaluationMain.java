@@ -94,7 +94,7 @@ public class AutoEvaluationMain {
      */
     private static void printBanner() {
         System.out.println("╔═══════════════════════════════════════════════╗");
-        System.out.println("║                 课程评价收割机                ║");
+        System.out.println("║                  课程评价收割机                 ║");
         System.out.println("║         https://github.com/existed-name       ║");
         System.out.println("╚═══════════════════════════════════════════════╝\n");
     }
@@ -107,7 +107,7 @@ public class AutoEvaluationMain {
         browserManager.initEnvironment();
         browserManager.navigateToTarget();
 
-        if (!browserManager.verifyLoginStatus()) {
+        if (!browserManager.waitForLogin()) {
             throw new RuntimeException("登录验证失败，请手动登录后重新运行");
         }
 
