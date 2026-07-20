@@ -168,16 +168,38 @@ public final class SystemConfig {
     };
 
     /**
-     * 🔑 新增：所有评价完成的提示元素
-     * 当所有课程评价完成后，会显示"太棒了"提示框
+     * 所有评价完成的提示元素。
+     * 每个 XPath 同时要求三个条件：#Questionnaire 作用域 + systemNotice 容器 + 专属文本。
+     * 仅在表格定位失败后才作为兜底检测执行（不在表格定位前做前置门禁，
+     * 避免课程列表页中隐藏的模板元素被 {@code isDisplayed()} 误判为可见）。
+     * <p>使用 {@code contains(., ...)} 而非 {@code contains(text(), ...)}，
+     * 能正确处理 {@code <span>} 等标签打断文本节点的情况。
      */
     public static final String[] XPATH_ALL_COMPLETED_INDICATORS = {
-            "//*[@id='Questionnaire']/div[@class='systemNotice']",                    // 精确定位
-            "//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]",        // class模糊匹配
-            "//div[@class='systemNotice']//h3[contains(text(), '太棒了')]",           // 通过标题文本
-            "//div[contains(@class, 'systemNotice')]//p[contains(text(), '完成了目前所有的问卷')]", // 通过内容文本
-            "//h3[contains(text(), '太棒了')]",                                       // 仅标题
-            "//*[@id='Questionnaire']//h3[contains(text(), '太棒了')]"                // ID+标题组合
+            "//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]//h3[contains(., '太棒了')]",
+            "//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]//p[contains(., '完成了目前所有的问卷')]"
+    };
+
+    // ==================== 页面异常状态检测 ====================
+
+    /**
+     * 页面异常消息模式：XPath + 用户友好提示。
+     * 用于在表格定位失败后检测已知的异常页面状态（非评教时间、系统维护等）。
+     * XPath 使用 {@code contains(., ...)} 而非 {@code contains(text(), ...)}，
+     * 前者检查元素所有后代文本节点的拼接值，能正确处理 {@code <span>} 等标签打断文本的情况。
+     * <p>后续遇到新状态，在此数组追加一行即可。
+     */
+    public record PageErrorPattern(String xpath, String friendlyMessage) {}
+
+    /**
+     * 已知的页面异常状态（通过 XPath findElements 即时检测，不等待）。
+     * XPath 限定在页面主要容器内，避免在全局范围误匹配隐藏模板或脚本中的文本。
+     */
+    public static final PageErrorPattern[] PAGE_ERROR_PATTERNS = {
+            new PageErrorPattern(
+                    "//*[@id='contentArea' or @id='Questionnaire']//*[contains(., '当前不是评教时间')]",
+                    "当前不在评教时间内，请等待评教开放后再运行"
+            ),
     };
 
     /**
