@@ -103,40 +103,39 @@ java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
 
 ---
 
-### Phase 2：页面状态识别增强
+### Phase 2：页面状态识别增强 ✅ 已实现（v1.0.1）
 
-**目标**：优雅处理“当前不是评教时间”等非列表、非完成提示的页面状态。
+**目标**：优雅处理”当前不是评教时间”等非列表、非完成提示的页面状态。
 
-**涉及文件**：
+**实际改动文件**（精简为 3 个，放弃了原计划的 PageState 枚举和 NavigationService 改动）：
 - `src/main/java/.../config/SystemConfig.java`
 - `src/main/java/.../core/DataExtractor.java`
-- `src/main/java/.../core/NavigationService.java`
 - `src/main/java/.../AutoEvaluationMain.java`
-- 新增 `src/main/java/.../model/PageState.java`（枚举）
 
-**具体改动**：
-1. 新增 `PageState` 枚举：
- - `ALL_COMPLETED`（全部完成）
- - `PENDING_LIST_AVAILABLE`（有待评价列表）
- - `NOT_EVALUATION_TIME`（当前不是评教时间）
- - `LOGIN_REQUIRED`（需要登录）
- - `SYSTEM_MAINTENANCE`（系统维护）
- - `UNKNOWN_ERROR`（未知错误）
-2. 在 `SystemConfig` 中新增各类页面状态的 XPath/文本特征数组。
-3. 在 `DataExtractor` 中：
- - 新增 `detectPageState()` 方法，在定位表格前统一识别页面状态。
- - `extractPendingCourses()` 返回 `PageStateResult`（状态 + 课程列表），或按状态抛出自定义异常。
-4. 在 `NavigationService` 中：
- - 导航到评价页后调用状态检测，遇到非列表状态直接给出友好提示。
-5. 在 `AutoEvaluationMain` 中：
- - 根据 `PageState` 决定继续执行、提示用户手动处理还是终止程序。
+**实际实现**（极简方案，无新文件/新类）：
 
-**验证方式**：
-- 真实教务系统正常运行时：流程应完整执行。
-- 若遇到非评教时间：程序应明确提示“当前不是评教时间”而不是“列表解析失败”。
-- 若已登录过期：程序应提示“请先手动登录”。
+1. **修复 TODO-01 Bug**（`isAllCompleted()` 在课程列表页误判为”全部完成”）：
+   - 根因：`isAllCompleted()` 在表格定位前做前置门禁，XPath 过于宽松，`isDisplayed()` 对 CSS 隐藏方式不可靠
+   - 修复：删除前置预检查，改为”先定位表格 → 失败后才用 XPath 兜底”（回归 v0.3 的数据驱动方式）
+   - XPath 从 5 个收紧为 2 个严格 XPath（同时要求 `#Questionnaire` + `systemNotice` + 专属文本）
 
-**建议 commit**：`feat: 增加教学质量评价页面状态识别（含非评教时间）`
+2. **新增页面异常状态检测**：
+   - `PageErrorPattern` 嵌套 record（SystemConfig）：XPath + 友好提示
+   - `PAGE_ERROR_PATTERNS` 数组：初版含”当前不是评教时间”
+   - `detectPageError()`（DataExtractor）：用 `findElements` + 临时关隐式等待搜索已知异常文本
+   - 检测到已知状态 → 抛 RuntimeException（含友好消息）→ batchEvaluate 捕获 → 标记中断 → break
+
+3. **系统级/课程级异常分离**（AutoEvaluationMain）：
+   - `interruptedByPageError` 标志位区分”系统级中断”和”课程级失败”
+   - `printSummary()` 新增 `interrupted` 参数，区分输出
+
+**测试记录**：
+- test01（第 1 轮）：仅删 XPath 不够，bug 仍存在
+- test02（第 2 轮）：删除前置预检查 + 收紧 XPath → 核心功能完整，成功评价 2 门课程 ✅
+
+**建议 commit**：
+1. `fix: 修复课程列表页误判为”全部完成”的 bug（TODO-01）`
+2. `feat: 新增页面异常状态识别（非评教时间等）`
 
 ---
 

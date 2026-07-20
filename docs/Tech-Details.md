@@ -737,44 +737,19 @@ private void waitForReturnToList() {
 
 ### 7.1 空列表/完成状态检测
 
-所有课程评价完成后，页面会显示“太棒了，完成了目前所有的问卷”提示，表格消失。若直接查找表格会抛异常，因此先检测完成状态：
+v1.0.0 引入 `isAllCompleted()` 方法在表格定位前做前置 XPath 文本扫描，如检测到”太棒了”等完成提示则直接返回空列表。但这一前置门禁设计存在缺陷：课程列表页的 `#Questionnaire` 容器内可能有隐藏的模板元素（如 `systemNotice` div 或含”太棒了”文本的 h3），且 `isDisplayed()` 对 `opacity:0`、屏幕外定位等 CSS 隐藏方式不可靠，导致误判。
+
+Phase 2 修复（v1.0.1）：删除前置 `isAllCompleted()` 预检查，回归 v0.3 的数据驱动方式——先定位表格，表格存在且有数据行即有待评价课程，表格为空才认为完成。XPath 从 5 个松散的缩减为 2 个严格的：
 
 ```java
-// DataExtractor.java:42-65
-public List<CourseEvaluation> extractPendingCourses() {
-    ...
-    // 先检查是否已完成所有评价
-    if (isAllCompleted()) {
-        System.out.println("✓ 检测到完成提示，所有课程已评价完成");
-        return new ArrayList<>(); // 返回空列表
-    }
-
-    // 步骤1：定位评价表格
-    WebElement table = locateEvaluationTable();
-    ...
-
-    // 如果表格存在但无数据行，也认为是完成状态
-    if (rows.isEmpty()) {
-        System.out.println("✓ 表格为空，所有课程已评价完成");
-        return new ArrayList<>();
-    }
-    ...
-}
-```
-
-完成提示检测使用多 XPath 备用：
-
-```java
-// SystemConfig.java:113-120
+// SystemConfig.java
 public static final String[] XPATH_ALL_COMPLETED_INDICATORS = {
-    "//*[@id='Questionnaire']/div[@class='systemNotice']",
-    "//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]",
-    "//div[@class='systemNotice']//h3[contains(text(), '太棒了')]",
-    "//div[contains(@class, 'systemNotice')]//p[contains(text(), '完成了目前所有的问卷')]",
-    "//h3[contains(text(), '太棒了')]",
-    "//*[@id='Questionnaire']//h3[contains(text(), '太棒了')]"
+    “//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]//h3[contains(., '太棒了')]”,
+    “//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]//p[contains(., '完成了目前所有的问卷')]”
 };
 ```
+
+每个 XPath 同时要求三个条件：`#Questionnaire` 作用域 + `systemNotice` 容器 + 完成态专属文本。`isAllCompleted()` 仅在表格定位失败后才作为兜底检测执行（在 catch 块中），正常流程中不会被调用。
 
 ### 7.2 表格解析
 
@@ -1066,6 +1041,53 @@ while (totalAttempts < MAX_ATTEMPTS) {
 
 达到上限后强制退出并输出统计结果。
 
+### 9.4 页面异常状态检测（Phase 2 新增）
+
+当表格定位失败且非"全部完成"状态时，程序会扫描页面是否显示了已知的异常提示（如"当前不是评教时间"），若能识别则给出友好提示并正常退出，而非笼统报"列表解析失败"。
+
+**配置**（SystemConfig.java）：
+
+```java
+public record PageErrorPattern(String xpath, String friendlyMessage) {}
+
+public static final PageErrorPattern[] PAGE_ERROR_PATTERNS = {
+    new PageErrorPattern(
+        "//*[@id='contentArea' or @id='Questionnaire']//*[contains(., '当前不是评教时间')]",
+        "当前不在评教时间内，请等待评教开放后再运行"
+    ),
+};
+```
+
+XPath 限定在页面主要容器内，避免全局误匹配；使用 `contains(., ...)` 能正确处理 `<span>` 等标签打断文本的情况。
+
+**检测逻辑**（DataExtractor.java）：
+
+```java
+private String detectPageError() {
+    if (SystemConfig.PAGE_ERROR_PATTERNS == null) return null;
+    driver.manage().timeouts().implicitlyWait(Duration.ZERO);  // 临时关隐式等待
+    try {
+        for (var pattern : SystemConfig.PAGE_ERROR_PATTERNS) {
+            if (!driver.findElements(By.xpath(pattern.xpath())).isEmpty()) {
+                return pattern.friendlyMessage();
+            }
+        }
+    } finally {
+        driver.manage().timeouts().implicitlyWait(SystemConfig.IMPLICIT_WAIT_TIMEOUT);
+    }
+    return null;
+}
+```
+
+使用 `findElements`（不等待）做即时检测，临时关闭隐式等待确保零延迟，finally 中恢复。
+
+**系统级与课程级异常分离**（AutoEvaluationMain.java）：
+
+- `batchEvaluate()` 新增 `interruptedByPageError` 标志位
+- `extractPendingCourses()` 抛出的 RuntimeException 被外层 try-catch 捕获 → 设置标志 → break 退出循环（正常走 cleanup）
+- 课程级失败（单门评价异常）仍走原有 inner catch → failedCount++ → recover → continue
+- `printSummary()` 新增 `interrupted` 参数，区分"异常中断"和"正常完成"
+
 ---
 
 ## 10. 配置管理
@@ -1304,7 +1326,7 @@ driver.switchTo().defaultContent(); // 切回主文档
 4. **元素定位**：多 XPath 备用 + `normalize-space` + 文本/属性组合定位，适应动态页面；
 5. **等待策略**：隐式等待兜底 + 显式等待精确控制，配合 URL/DOM 双重验证；
 6. **数据模型**：Java 21 `record` 简化不可变课程信息模型；
-7. **稳定性**：Stale Element 重定位、空列表检测、单课程失败恢复、最大尝试次数；
+7. **稳定性**：Stale Element 重定位、数据驱动的完成状态检测（先定位表格，失败后才 XPath 兜底）、页面异常状态识别（非评教时间等）、系统级/课程级异常分离、单课程失败恢复、最大尝试次数；
 8. **表单填写**：批量点击 `data-opt="1"` + JS 移除 `disabled` + JS 备用点击。
 
 核心思想：**防御式编程 + 多重保险 + 友好降级**。
