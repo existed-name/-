@@ -1,0 +1,73 @@
+文件: src/main/java/com/github/existed_name/courseevaluationautofiller/config/SystemConfig.java (修改)
+fix( v1.0.1_phase02_config ): 收紧"全部完成"XPath，新增页面异常消息模式
+
+* 收紧 XPATH_ALL_COMPLETED_INDICATORS
+  - 从 5 个松散 XPath 缩减为 2 个严格 XPath，每个同时要求 #Questionnaire 作用域 + systemNotice 容器 + 专属文本
+  - 使用 contains(., ...) 替代 contains(text(), ...)，正确处理 <span> 等内联标签打断文本节点的情况
+  - 删除全局 //h3[contains(text(), '太棒了')]（TODO-01 误判根因之一）
+
+* 新增 PageErrorPattern 嵌套 record + PAGE_ERROR_PATTERNS 数组
+  - XPath + 友好提示的配对模式，后续追加新状态只需加一行
+  - 初版含"当前不是评教时间"检测
+  - XPath 限定在 #contentArea / #Questionnaire 容器内，避免全局误匹配
+
+────────────────────────────────────────────
+
+文件: src/main/java/com/github/existed_name/courseevaluationautofiller/core/DataExtractor.java (修改)
+      src/main/java/com/github/existed_name/courseevaluationautofiller/AutoEvaluationMain.java (修改)
+fix( v1.0.1_phase02_core ): 修复 TODO-01 误判，新增页面异常状态检测
+
+* 修复 TODO-01 Bug — 课程列表页误判为"全部完成"
+  - 根因: isAllCompleted() 在定位表格前做前置 XPath 文本扫描，课程列表页中隐藏模板元素的 "太棒了" 文本被 isDisplayed() 误判为可见
+  - isAllCompleted() 仅通过 findElement + isDisplayed 检查，opacity:0 / 屏幕外定位等 CSS 隐藏方式下返回 true
+  - 修复: 删除 extractPendingCourses() try 块中的前置 isAllCompleted() 预检查，回归 v0.3 的数据驱动方式（先定位表格 → 失败后才 XPath 兜底）
+  - v0.3 之所以能正常工作，正是因为没有这个前置文本扫描
+
+* 新增 detectPageError() 方法
+  - 调用时机: 表格定位失败 且 isAllCompleted() 返回 false 后
+  - 使用 driver.findElements() + 临时关闭隐式等待(Duration.ZERO) 做即时检测，不阻塞
+  - try-finally 保证隐式等待恢复，即使 findElements 抛异常也不泄漏
+  - 匹配到已知异常状态 → 抛出 RuntimeException 含友好提示
+  - null 防御: PAGE_ERROR_PATTERNS 为 null 时静默返回
+
+* 系统级/课程级异常分离 (AutoEvaluationMain)
+  - batchEvaluate() 新增 interruptedByPageError 标志位
+  - extractPendingCourses() 外层新增 try-catch(RuntimeException) → 设置标志 → break（正常走 cleanup）
+  - 课程级失败仍走原有 inner catch → failedCount++ → recover → continue
+  - printSummary() 新增 interrupted 参数，区分"异常中断"和"正常完成"
+  - batchEvaluate() 返回值从 int[2] 扩展为 int[3]（第三个元素为中断标志 0/1）
+
+* 测试发现 1 个问题，已修复
+  - test01 TODO-01 仍误判
+    * 原因: 仅删除全局 XPath 不够，剩余 5 个 XPath 中有能匹配课程列表页的；根本原因是 isAllCompleted() 的前置门禁设计缺陷，而非 XPath 宽严
+    * 解决方法: 删除前置预检查 + XPath 紧缩为 2 个"结构+内容"双检查
+
+────────────────────────────────────────────
+
+文件: docs/Tech-Details.md (修改)
+      CLAUDE_OVERALL_PLAN.md (修改)
+      docs/Project-Summary.md (修改)
+docs( v1.0.1_phase02_docs ): Phase02 技术文档与规划文档同步
+
+* Tech-Details.md
+  - §7.1 更新为数据驱动的完成状态检测（先定位表格，失败后 XPath 兜底）
+  - 新增 §9.4 页面异常状态检测（PageErrorPattern / detectPageError / 系统级课程级异常分离）
+  - §14 总结刷新
+
+* CLAUDE_OVERALL_PLAN.md
+  - Phase 2 替换为实际实现方案（极简方案，无 PageState 枚举/PageStateResult 模型）
+  - 追加 TODO-01 两轮修复记录和 test02 验证结果
+
+* Project-Summary.md
+  - 亮点新增"页面异常识别"
+  - 更新"完成状态检测"和"零配置运行"描述
+
+────────────────────────────────────────────
+
+文件: dev-log/2026-07/phase02-页面状态识别增强/ (新增)
+      dev-log/2026-07/todo/todo-01-误判没有需要评价的课程.md (新增)
+docs( v1.0.1_phase02_dev-log ): Phase02 测试记录与问题追踪
+
+* test01-continue-todo01 — 第1轮测试（仅删 XPath，bug 仍存在）
+* test02-finish-todo01 — 第2轮测试（删除前置检查 + 收紧 XPath，核心功能完整）
+* todo-01-误判没有需要评价的课程.md — 问题发现记录（Phase 1 test09 SubTest-4 发现，Phase 2 修复）
