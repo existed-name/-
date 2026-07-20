@@ -60,7 +60,7 @@ public class AutoEvaluationMain {
             int[] results = batchEvaluate();
 
             // 阶段4：任务总结
-            printSummary(results[0], results[1]);
+            printSummary(results[0], results[1], results[2] == 1);
 
         } catch (Exception e) {
             System.err.println("\n❌ 程序执行异常: " + e.getMessage());
@@ -128,7 +128,7 @@ public class AutoEvaluationMain {
     /**
      * 阶段3：批量评价所有课程
      *
-     * @return int数组 [成功数量, 失败数量]
+     * @return int数组 [成功数量, 失败数量, 是否因异常中断（0/1）]
      */
     private static int[] batchEvaluate() {
         System.out.println("╔═══════════════════════════════════════════════╗");
@@ -139,13 +139,22 @@ public class AutoEvaluationMain {
         int failedCount = 0;
         int totalAttempts = 0;
         final int MAX_ATTEMPTS = 100;
+        boolean interruptedByPageError = false;  // 🔑 标记是否因页面状态异常而中断
 
         while (totalAttempts < MAX_ATTEMPTS) {
             totalAttempts++;
 
             // 重新检查待评价列表
             System.out.println(">>> 重新检查待评价列表...");
-            List<CourseEvaluation> courses = dataExtractor.extractPendingCourses();
+            List<CourseEvaluation> courses;
+            try {
+                courses = dataExtractor.extractPendingCourses();
+            } catch (RuntimeException e) {
+                // 系统级异常（非评教时间、系统维护等），非单门课程失败
+                // 友好提示已在 DataExtractor 中打印，此处标记并退出循环
+                interruptedByPageError = true;
+                break;
+            }
 
             // 🔑 如果列表为空，说明全部完成
             if (courses.isEmpty()) {
@@ -192,7 +201,7 @@ public class AutoEvaluationMain {
             System.err.println("⚠️ 达到最大尝试次数，终止任务");
         }
 
-        return new int[]{successCount, failedCount};
+        return new int[]{successCount, failedCount, interruptedByPageError ? 1 : 0};
     }
 
     /**
@@ -260,7 +269,14 @@ public class AutoEvaluationMain {
     /**
      * 阶段4：打印任务总结
      */
-    private static void printSummary(int successCount, int failedCount) {
+    /**
+     * 阶段4：打印任务总结
+     *
+     * @param successCount 成功评价数
+     * @param failedCount  失败评价数
+     * @param interrupted  是否因页面状态异常而中断（非正常完成）
+     */
+    private static void printSummary(int successCount, int failedCount, boolean interrupted) {
         System.out.println("╔═══════════════════════════════════════════════╗");
         System.out.println("║   任务执行完成                                ║");
         System.out.println("╠═══════════════════════════════════════════════╣");
@@ -269,7 +285,10 @@ public class AutoEvaluationMain {
         System.out.printf ("║   总计: %d 门                                  ║%n", successCount + failedCount);
         System.out.println("╚═══════════════════════════════════════════════╝\n");
 
-        if (failedCount > 0) {
+        if (interrupted) {
+            System.out.printf ("⚠️ 因故中断，已成功评价 %d 门课程%n", successCount);
+            System.out.println("   请查看上方提示信息，确认评教系统状态后重试");
+        } else if (failedCount > 0) {
             System.out.println("⚠️ 部分课程评价失败，请手动检查");
         } else {
             System.out.println("🎉 所有课程评价已完成！");

@@ -9,6 +9,7 @@ import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,12 +44,6 @@ public class DataExtractor {
         System.out.println("=== 开始解析评价列表 ===");
 
         try {
-            // 🔑 新增：先检查是否已完成所有评价
-            if (isAllCompleted()) {
-                System.out.println("✓ 检测到完成提示，所有课程已评价完成");
-                return new ArrayList<>(); // 返回空列表
-            }
-
             // 步骤1：定位评价表格
             WebElement table = locateEvaluationTable();
             System.out.println("✓ 成功定位到评价表格");
@@ -85,16 +80,25 @@ public class DataExtractor {
             return courses;
 
         } catch (Exception e) {
-            // 🔑 改进：如果找不到表格，检查是否是因为已完成
+            // 如果找不到表格，检查是否是因为已完成
             if (isAllCompleted()) {
                 System.out.println("✓ 检测到完成提示，所有课程已评价完成");
                 return new ArrayList<>();
             }
 
-            // 确实是错误
+            // 🔑 新增：检测已知的页面异常状态（非评教时间等）
+            // 在表格定位失败且非"全部完成"时，检查页面是否显示了特定的异常提示
+            String pageError = detectPageError();
+            if (pageError != null) {
+                System.err.println("\n⚠ " + pageError);
+                System.err.println("   程序无法继续，请稍后再试。\n");
+                throw new RuntimeException(pageError);
+            }
+
+            // 未匹配已知异常状态，按普通提取失败处理
             System.err.println("✗ 列表解析失败: " + e.getMessage());
             printDebugInfo();
-            throw new RuntimeException("无法提取课程列表", e);
+            throw new RuntimeException("无法提取课程列表，请确认页面状态是否正常", e);
         }
     }
 
@@ -239,6 +243,35 @@ public class DataExtractor {
         }
 
         System.out.println("\n=== 列表解析完成 ===\n");
+    }
+
+    /**
+     * 检测已知的页面异常状态（非评教时间、系统维护等）。
+     *
+     * <p>调用时机：{@link #locateEvaluationTable()} 失败且 {@link #isAllCompleted()} 返回 false 后。
+     * 使用 {@code driver.findElements()} 并临时关闭隐式等待，做到即时返回，不阻塞。
+     *
+     * @return 匹配到的友好提示文本，未匹配返回 {@code null}
+     */
+    private String detectPageError() {
+        // 防御：若配置数组意外为 null，静默返回（让调用方走通用错误处理）
+        if (SystemConfig.PAGE_ERROR_PATTERNS == null) {
+            return null;
+        }
+
+        driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+        try {
+            for (SystemConfig.PageErrorPattern pattern : SystemConfig.PAGE_ERROR_PATTERNS) {
+                List<WebElement> elements = driver.findElements(By.xpath(pattern.xpath()));
+                if (!elements.isEmpty()) {
+                    return pattern.friendlyMessage();
+                }
+            }
+        } finally {
+            // 恢复隐式等待，避免影响后续所有 findElement 操作
+            driver.manage().timeouts().implicitlyWait(SystemConfig.IMPLICIT_WAIT_TIMEOUT);
+        }
+        return null;
     }
 
     /**
