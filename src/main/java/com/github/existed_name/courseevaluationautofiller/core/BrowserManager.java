@@ -9,6 +9,7 @@ import org.openqa.selenium.edge.EdgeOptions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
+import java.nio.file.Path;
 import java.time.Duration;
 
 import static com.github.existed_name.courseevaluationautofiller.config.SystemConfig.*;
@@ -82,6 +83,15 @@ public class BrowserManager {
         this.isFirstRun = resolvedProfile.isFirstRun();
 
         try {
+            // 前置锁定检测：只有未重定向到 ASCII 持久目录时，才检查原始 Edge 配置目录是否被锁定。
+            // 持久化目录已在 EdgeProfileResolver.resolve() 中检查，避免重复且保持一致。
+            if (!resolvedProfile.isRedirected() && EdgeProfileResolver.isProfileLocked(currentUserDataDir)) {
+                Path singletonLock = Path.of(currentUserDataDir).resolve("SingletonLock");
+                throw new IllegalStateException(
+                        "Edge 用户数据目录已被锁定: " + singletonLock
+                                + "。请关闭所有 Microsoft Edge 窗口后重试。");
+            }
+
             startEdgeDriver(buildEdgeOptions(currentUserDataDir));
             System.out.println("   [配置] 浏览器已启动(配置: " + EDGE_PROFILE + ")");
         } catch (WebDriverException e) {
@@ -92,12 +102,16 @@ public class BrowserManager {
             System.err.println("  可能的原因：");
             System.err.println("  1. Microsoft Edge 版本过旧，请更新到最新版");
             System.err.println("  2. 杀毒软件/防火墙阻止了自动化程序");
-            System.err.println("  3. 系统环境异常（请重启电脑后重试）");
+            System.err.println("  3. Microsoft Edge 正在运行，导致 user-data-dir 被锁定（请关闭所有 Edge 窗口后重试）");
+            System.err.println("  4. 用户名包含非 ASCII 字符（如中文）且 ASCII 配置目录重定向未开启");
+            System.err.println("  5. 系统环境异常（请重启电脑后重试）");
             System.err.println();
             System.err.println("  建议操作：");
             System.err.println("  • 更新 Edge: edge://settings/help");
             System.err.println("  • 以管理员身份运行本程序");
             System.err.println("  • 临时关闭杀毒软件后重试");
+            System.err.println("  • 关闭所有 Edge 窗口后重试");
+            System.err.println("  • 若用户名含中文，请确认 SystemConfig.ENABLE_ASCII_PROFILE_REDIRECT 为 true");
             System.err.println("  • 查阅文档: docs/Release-Notes.md");
             System.err.println("═══════════════════════════════════════════");
             System.err.println();
