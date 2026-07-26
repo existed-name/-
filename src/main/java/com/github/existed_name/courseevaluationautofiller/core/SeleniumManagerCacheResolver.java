@@ -42,7 +42,7 @@ public final class SeleniumManagerCacheResolver {
             if (!PathUtils.isAsciiPath(userHome)) {
                 System.out.println("   [警告] 当前用户主目录包含非 ASCII 字符，Selenium Manager 默认缓存路径可能异常。");
                 System.out.println("   [建议] 请手动设置环境变量：" + SELENIUM_MANAGER_CACHE_ENV_VAR + "=" + SUGGESTED_CACHE_DIR);
-                System.out.println("   [建议] 设置后重新运行程序，可避免驱动下载/解压阶段的中文路径问题。");
+                System.out.println("   [说明] 设置后重新运行程序，可避免驱动下载/解压阶段因中文路径导致的启动失败。");
             }
             return;
         }

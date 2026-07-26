@@ -34,6 +34,24 @@ public final class EdgeProfileResolver {
     }
 
     /**
+     * 判断指定 Edge 用户数据目录是否已被锁定。
+     *
+     * <p>Edge 启动时会在 user-data-dir 根目录创建 {@code SingletonLock} 文件，
+     * 若该文件存在，说明已有其他 Edge 实例正在使用此目录。提前检测可避免
+     * WebDriver 启动后报 {@code DevToolsActivePort file doesn't exist} 等
+     * 难以定位的错误。
+     *
+     * @param userDataDir Edge 用户数据目录路径
+     * @return true 表示存在 SingletonLock 文件，目录被占用
+     */
+    public static boolean isProfileLocked(String userDataDir) {
+        if (userDataDir == null || userDataDir.isBlank()) {
+            return false;
+        }
+        return Files.exists(Path.of(userDataDir).resolve("SingletonLock"));
+    }
+
+    /**
      * 解析 Edge 用户数据目录。
      *
      * <p>若原始目录路径为纯 ASCII，直接返回原路径；若含非 ASCII 字符且重定向开关开启，
@@ -69,8 +87,7 @@ public final class EdgeProfileResolver {
 
         // 并发保护：检查是否已有其他实例在使用此目录
         // Edge 启动时会创建 SingletonLock，若已存在则说明目录被占用
-        Path singletonLock = persistentDir.resolve("SingletonLock");
-        if (Files.exists(singletonLock)) {
+        if (isProfileLocked(persistentDir.toString())) {
             System.err.println("   [错误] 持久化配置目录已被占用，可能有另一个实例正在运行。");
             System.err.println("   [错误] 目录: " + persistentDir);
             System.err.println("   [建议] 请关闭其他实例后重试。");

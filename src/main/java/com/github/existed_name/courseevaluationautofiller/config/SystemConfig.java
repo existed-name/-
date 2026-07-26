@@ -40,11 +40,17 @@ public final class SystemConfig {
     /** Selenium Manager 缓存路径环境变量名 */
     public static final String SELENIUM_MANAGER_CACHE_ENV_VAR = "SE_CACHE_PATH";
 
-    // ==================== 中文用户名 ASCII 路径方案 ====================
+    // ==================== 中文用户名 ASCII 路径方案（隐藏探索功能）====================
 
     /**
      * 当用户名包含非 ASCII 字符时，是否将 user-data-dir 重定向到纯 ASCII 持久目录。
-     * 默认开启。关闭后若用户名含中文，Edge 的 DevTools 协议将因路径编码问题启动失败。
+     *
+     * <p>默认开启。当前 Edge 150 + Selenium Manager 模式下，非 ASCII 的 Edge 用户数据目录
+     * 会导致 WebDriver 启动失败（session not created: Chrome instance exited）。
+     * 开启后程序会自动切换到纯 ASCII 持久目录，避免该问题。
+     *
+     * <p>若用户名纯 ASCII，或你确信当前 Edge/driver 版本已修复该兼容性，
+     * 可将其设为 {@code false} 以使用原始 Edge 配置目录（可能复用已有登录态）。
      */
     public static final boolean ENABLE_ASCII_PROFILE_REDIRECT = true;
 
