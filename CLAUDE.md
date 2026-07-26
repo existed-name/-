@@ -40,7 +40,7 @@ mvn compile
 
 `AutoEvaluationMain` 是唯一入口，按固定的四个阶段执行：
 
-1. **环境初始化**（`initializeEnvironment`）——清理孤儿 `msedgedriver.exe`、检查 Selenium Manager 缓存路径、将非 ASCII 用户数据目录重定向到持久化 ASCII 目录、使用 Selenium Manager 自动发现/下载驱动、启动浏览器并轮询等待登录。
+1. **环境初始化**（`initializeEnvironment`）——清理孤儿 `msedgedriver.exe`、检查 Selenium Manager 缓存路径、将非 ASCII 用户数据目录重定向到持久化 ASCII 目录、使用 Selenium Manager 自动发现/下载驱动、启动浏览器并轮询等待登录。`ENABLE_ASCII_PROFILE_REDIRECT` 默认 `true`，仅在纯 ASCII 用户名的特殊高级场景下可关闭。
 2. **导航到评价页**（`navigateToEvaluationPage`）——点击“教学质量评价”菜单并等待评价列表页加载完成。
 3. **批量评价**（`batchEvaluate`）——循环提取待评价课程列表，逐个进入问卷、填写、提交并返回列表，直到列表为空或达到最大尝试次数 100 次。
 4. **总结与清理**——输出成功/失败数量，使用 `ProcessCleaner` 按父 PID 结束 `msedgedriver.exe`，根据配置决定是否关闭浏览器及对应 Edge 进程（持久化目录保留，不删除）。
@@ -70,9 +70,9 @@ mvn compile
 
 - 若需适配其他学校，请修改 `SystemConfig.TARGET_URL` 以及其中的 XPath / URL 特征常量。
 - 修改默认评语请编辑 `SystemConfig.DEFAULT_COMMENT`。
-- 调试时可将 `SystemConfig.AUTO_CLOSE_BROWSER` 设为 `true`，让浏览器在结束后自动关闭；默认保持开启。
+- 默认 `AUTO_CLOSE_BROWSER = false`，浏览器在结束后保持开启；调试时如需自动关闭，可将其设为 `true`。
 - Edge 用户数据目录路径写死了 Windows 格式；若要在其他操作系统上运行，需修改 `BrowserManager.loadUserDataDir()`。
-- 若 Windows 用户名包含非 ASCII 字符（如中文），程序会自动将浏览器配置切换到持久化 ASCII 目录（默认 `C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile`）。首次使用需在新窗口中手动登录一次，之后登录态持久保留。如需更改路径，修改 `SystemConfig.PERSISTENT_ASCII_PROFILE_DIR`。
+- 默认在非 ASCII 用户名场景下启用 ASCII 持久目录方案（`ENABLE_ASCII_PROFILE_REDIRECT = true`，默认路径 `C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile`），仅在用户名全为 ASCII 字符的高级场景下才可将其设为 `false` 以直连默认 Edge 配置目录。首次使用 ASCII 目录需在打开的 Edge 窗口中手动登录一次教务系统，之后登录态持久保留。如需更改路径，修改 `SystemConfig.PERSISTENT_ASCII_PROFILE_DIR`。
 - 若 Selenium Manager 首次下载驱动失败，请手动设置环境变量 `SE_CACHE_PATH=C:\ProgramData\SeleniumCache` 后再运行。
 
 ## 重要文件

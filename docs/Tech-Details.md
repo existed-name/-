@@ -12,11 +12,13 @@
   - [2.2 四阶段主流程](#22-四阶段主流程)
   - [2.3 数据流转](#23-数据流转)
 - [3. 浏览器环境管理](#3-浏览器环境管理)
-  - [3.1 驱动内嵌与临时解压](#31-驱动内嵌与临时解压)
+  - [3.1 Selenium Manager 自动管理驱动](#31-selenium-manager-自动管理驱动)
   - [3.2 Edge 启动配置](#32-edge-启动配置)
     - [3.2.1 反自动化检测](#321-反自动化检测)
     - [3.2.2 用户数据目录复用](#322-用户数据目录复用)
-  - [3.3 进程清理](#33-进程清理)
+    - [3.2.3 非 ASCII 用户名的持久化 ASCII 目录方案](#323-非-ascii-用户名的持久化-ascii-目录方案)
+  - [3.3 Selenium Manager 缓存路径检查](#33-selenium-manager-缓存路径检查)
+  - [3.4 进程清理](#34-进程清理)
 - [4. 登录态与页面验证](#4-登录态与页面验证)
   - [4.1 登录态复用原理](#41-登录态复用原理)
   - [4.2 登录验证策略](#42-登录验证策略)
@@ -224,7 +226,7 @@ public static void main(String[] args) {
 
 | 阶段 | 方法 | 关键动作 |
 |---|---|---|
-| 阶段1 | `initializeEnvironment()` | 清理 Edge 进程、解压驱动、启动浏览器、访问目标 URL、验证登录态 |
+| 阶段1 | `initializeEnvironment()` | 清理孤儿驱动进程、检查 Selenium Manager 缓存路径、启动浏览器、访问目标 URL、轮询验证登录态 |
 | 阶段2 | `navigateToEvaluationPage()` | 点击“教学质量评价”菜单并等待列表页加载 |
 | 阶段3 | `batchEvaluate()` | 循环提取待评价课程，逐门填写并提交，直到列表为空或达到最大尝试次数 |
 | 阶段4 | `printSummary(...)` | 输出成功/失败数量统计 |
@@ -399,7 +401,7 @@ public static ResolvedProfile resolve(String originalUserDataDir) {
 
 关键点：
 - 不复制任何文件，`EdgeProfileResolver` 只做路径选择；
-- `ENABLE_ASCII_PROFILE_REDIRECT = true` 控制开关；
+- `ENABLE_ASCII_PROFILE_REDIRECT` 默认 `true`，中文用户名场景必须保持开启；仅在用户名全为 ASCII 字符的高级场景下才可将其设为 `false` 以直连默认 Edge 配置目录；
 - 持久化 ASCII 目录默认 `C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile`；
 - 首次使用判断：检查 `Default` 子目录是否存在，决定登录轮询策略（首次 5 分钟等待，非首次快速检查）；
 - 并发保护：检测 `SingletonLock` 文件，防止多个实例同时使用同一目录；
@@ -466,9 +468,9 @@ options.addArguments("--profile-directory=" + EDGE_PROFILE);
 ```
 
 关键点：
-1. 若用户名不含非 ASCII 字符，直接复用用户日常 Edge 的 `User Data\Default` 目录中的登录态；
-2. 若用户名含非 ASCII 字符，user-data-dir 重定向到持久化 ASCII 目录（`C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile`），Edge 以全新状态启动；
-3. 首次使用时需在打开的 Edge 窗口中手动登录一次教务系统，登录态（Cookie）保存在持久化目录中；
+1. 若用户名不含非 ASCII 字符，`ENABLE_ASCII_PROFILE_REDIRECT` 设为 `false` 时可直连用户日常 Edge 的 `User Data\Default` 目录中的登录态；
+2. 若用户名含非 ASCII 字符，`ENABLE_ASCII_PROFILE_REDIRECT` 默认 `true`，user-data-dir 会重定向到持久化 ASCII 目录（`C:\Users\Public\Course-Evaluation-AutoFiller-Edge-Profile`），Edge 以全新状态启动；中文用户名场景必须保持该开关为 `true`；
+3. 首次使用 ASCII 目录时需在打开的 Edge 窗口中手动登录一次教务系统，登录态（Cookie）保存在持久化目录中；
 4. 后续运行直接使用已保存的登录态，无需再次登录。
 
 ### 4.2 登录验证策略
@@ -744,8 +746,8 @@ Phase 2 修复（v1.0.1）：删除前置 `isAllCompleted()` 预检查，回归 
 ```java
 // SystemConfig.java
 public static final String[] XPATH_ALL_COMPLETED_INDICATORS = {
-    “//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]//h3[contains(., '太棒了')]”,
-    “//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]//p[contains(., '完成了目前所有的问卷')]”
+    "//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]//h3[contains(., '太棒了')]",
+    "//*[@id='Questionnaire']//div[contains(@class, 'systemNotice')]//p[contains(., '完成了目前所有的问卷')]"
 };
 ```
 
@@ -1176,7 +1178,7 @@ java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
 1. 已安装 Java 21；
 2. 已在 Edge 中登录教务系统；
 3. Edge 未开启“关闭时清理浏览数据”；
-4. 若 Windows 用户名为非 ASCII 字符，建议预先设置环境变量 `SE_CACHE_PATH=C:\SeleniumCache`（避免 Selenium Manager 默认缓存路径含中文导致驱动下载异常）。
+4. 若 Windows 用户名为非 ASCII 字符，建议预先设置环境变量 `SE_CACHE_PATH=C:\ProgramData\SeleniumCache`（避免 Selenium Manager 默认缓存路径含中文导致驱动下载异常）。
 
 ### 11.3 Windows 控制台 UTF-8 处理
 
