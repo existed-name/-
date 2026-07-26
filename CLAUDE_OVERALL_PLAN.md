@@ -141,47 +141,14 @@ java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
 
 ---
 
-### Phase 3：日志框架迁移与编码修复
+### ~~Phase 3：日志框架迁移与编码修复~~ ⛔ 已跳过
 
-**目标**：用 SLF4J + Logback 替换 `System.out.println`，并修复 PowerShell 乱码。
-
-**涉及文件**：
-- `pom.xml`
-- `src/main/java/.../AutoEvaluationMain.java`
-- `src/main/java/.../core/BrowserManager.java`
-- `src/main/java/.../core/NavigationService.java`
-- `src/main/java/.../core/DataExtractor.java`
-- `src/main/java/.../core/FormFiller.java`
-- 新增 `src/main/resources/logback.xml`
-
-**具体改动**：
-1. `pom.xml`：
- - 移除 `slf4j-simple`。
- - 添加 `slf4j-api` + `logback-classic` + `logback-core`（版本集中管理）。
-2. 新增 `src/main/resources/logback.xml`：
- - 控制台输出：UTF-8，可选 emoji。
- - 文件输出：`app.log`，UTF-8，按时间格式化。
-3. 各业务类中新增 `private static final Logger logger = LoggerFactory.getLogger(...)`。
-4. 将 70 多处 `System.out.println` / `System.err.println` 迁移为：
- - `logger.info(...)` — 普通进度
- - `logger.warn(...)` — 可恢复异常/跳过
- - `logger.error(...)` — 严重错误
-5. 增强 `setEncoding()`：
- - 检测是否在 PowerShell 环境（通过 `PSModulePath` 环境变量）。
- - PowerShell：执行 `[Console]::OutputEncoding = UTF8` 和 `$OutputEncoding = UTF8`。
- - cmd：执行 `chcp 65001`。
- - 异常不再静默吞掉，打印提示。
-6. `cleanup()` 中 `System.in.read()` 改为 `BufferedReader(new InputStreamReader(System.in, UTF-8))` 读取一行。
-7. 可选：在 `SystemConfig` 增加 `USE_EMOJI` 开关，旧版 Windows 控制台可关闭 emoji。
-
-**验证方式**：
-- `mvn clean package` 成功。
-- 在 cmd 运行：中文和 emoji 正常。
-- 在 PowerShell 运行：中文正常（emoji 取决于字体）。
-- 程序目录下生成 `app.log` 文件，内容可读。
-- 真实教务系统运行完整流程，日志输出完整。
-
-**建议 commit**：`refactor: 迁移到 SLF4J + Logback 并修复 PowerShell 编码`
+> **跳过原因（2026-07-26 评估）**：
+> - `System.out.println` 对于 CLI 工具完全够用——控制台输出就是 UI，日志框架（文件日志、级别过滤）在一次性脚本上价值极低。
+> - PowerShell 乱码 Java 侧无法根治（`chcp` 子进程改不了父进程），Logback 也无能为力，依赖用户手动设 `[Console]::OutputEncoding`。
+> - 改 7+ 文件 ~95 处打印语句 → 换来约 400KB JAR 膨胀 + SPI 冲突风险，ROI 为负。
+>
+> **替代方案**：此阶段提出的`setEncoding()`缺陷分析已归档到 `dev-log/2026-07/phase03-日志框架迁移与编码修复/`，编码问题以文档说明方式处理，不做代码改造。
 
 ---
 

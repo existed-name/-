@@ -1,0 +1,18 @@
+# 列举文件
+文件: CLAUDE_OVERALL_PLAN.md dev-log/2026-07/phase03-日志框架迁移与编码修复/context-to-next-phase.md dev-log/2026-07/phase03-日志框架迁移与编码修复/commit-message.txt
+
+# type( v1.0.1_phase03_日志框架评估跳过 )
+docs( v1.0.1_phase03 ): 评估日志框架迁移必要性并跳过 Phase 3
+
+* 组织编码风险审查 Agent 全面分析现有 setEncoding() 缺陷、95 处 System.out/err 分布、printf→SLF4J 迁移陷阱、emoji 兼容性
+* 评估结论：ROI 极低，跳过本阶段
+  - 日志分级/文件日志对一次性 CLI 脚本价值几乎为零（跑 2 分钟即退出）
+  - PowerShell 乱码 Java 侧无法根治（chcp 子进程改不了父进程控制台编码）
+  - ~95 处改造成本 vs ~400KB JAR 膨胀 + SPI 冲突风险，不值
+  - 编码问题改为文档说明方式处理，不做代码改造
+
+* CLAUDE_OVERALL_PLAN.md: Phase 3 节标记为⛔已跳过+跳过原因说明
+* 新增 context-to-next-phase.md: 完整记录评估过程、发现、决策原因，衔接 Phase 4 Chrome 支持方向
+
+# 注意
+- README.md、docs/Release-Notes.md 的未暂存修改为预先存在，非本阶段产生
