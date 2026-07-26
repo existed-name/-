@@ -71,3 +71,34 @@ docs( v1.0.1_phase02_dev-log ): Phase02 测试记录与问题追踪
 * test01-continue-todo01 — 第1轮测试（仅删 XPath，bug 仍存在）
 * test02-finish-todo01 — 第2轮测试（删除前置检查 + 收紧 XPath，核心功能完整）
 * todo-01-误判没有需要评价的课程.md — 问题发现记录（Phase 1 test09 SubTest-4 发现，Phase 2 修复）
+
+────────────────────────────────────────────
+
+文件: CLAUDE_OVERALL_PLAN.md (修改)
+docs( v1.0.1_phase02_plan ): 同步 Phase 1/Phase 2 实施状态，补充 Phase 1 收尾计划
+
+* Phase 1 状态更新
+  - 从"返工中"更新为"已实现（v1.0.1）"
+  - 列明已实现内容：Selenium Manager 驱动管理、退出清理、登录轮询、--no-sandbox 默认启用
+  - 标注尚未收尾项：ENABLE_ASCII_PROFILE_REDIRECT 仍为 true，ASCII 重定向相关代码未清理
+
+* 新增"Phase 1 收尾"独立章节
+  - Step 1：关闭 ENABLE_ASCII_PROFILE_REDIRECT 开关 + 调整非 ASCII 路径警告文案
+  - Step 2：测试通过后清理 EdgeProfileResolver 重定向分支、PathUtils、SeleniumManagerCacheResolver 及相关常量
+  - 给出预期测试命令和输出
+  - 建议拆分为 2 个 commit：config 开关 + refactor 清理
+
+* Phase 2 状态补充
+  - 确认已实现并引用 test01/test02 两轮测试记录
+  - 列明实际改动文件和极简方案要点
+
+* 说明段落更新
+  - 增加"Phase 1 收尾可在 Phase 3 之前或之后进行，不影响主要流程"
+
+
+
+
+
+
+
+

@@ -63,43 +63,45 @@
 
 ## 分阶段实施计划
 
-### Phase 1：驱动管理与退出清理 ✅ 返工中
+### Phase 1：驱动管理与退出清理 ✅ 已实现（v1.0.1）
 
-**已实现并验证（v1.0.1 分支）**：
-- 删除内嵌 `msedgedriver.exe`，改由 Selenium Manager 自动管理 ✅
-- 退出清理（msedgedriver.exe 按父 PID 杀）✅
-- 首次运行登录轮询（waitForLogin）✅
+**已实现**：
+- 删除内嵌 `msedgedriver.exe`，改由 Selenium Manager 自动管理
+- 退出清理（`msedgedriver.exe` 按父 PID 结束）
+- 首次运行登录轮询（`waitForLogin`）
+- `--no-sandbox` 默认启用
 
-**test07 揭示的关键发现**：
+**test07 关键发现**：v1.0.0 正式版直连 `C:\Users\我的用户名\...\Edge\User Data`（中文路径）**正常工作**，"DevToolsActivePort 因中文路径失败"的假设从未被验证。
 
-v1.0.0 正式版直连 `C:\Users\春木秋水\...\Edge\User Data`（中文路径）**正常工作**。"DevToolsActivePort 因中文路径失败"的假设**从未被验证**，Phase 1 的 ASCII 重定向方案（`EdgeProfileResolver`、`PathUtils`、持久化目录）是在解决一个不存在的问题。
-
-真正导致 test01-test06 启动问题的原因更可能是：Edge 144→150 升级 + 驱动从内嵌→Selenium Manager + 去掉默认 `--no-sandbox`。
+**尚未收尾**：`ENABLE_ASCII_PROFILE_REDIRECT` 仍为 `true`，`EdgeProfileResolver` / `PathUtils` / `SeleniumManagerCacheResolver` 等 ASCII 重定向相关代码尚未清理。
 
 ---
 
-#### 本轮改动：关掉 ASCII 重定向，回退直连
+### Phase 1 收尾（建议下一步）
 
-**目标**：和 v1.0.0 一样直连 `C:\Users\春木秋水\AppData\Local\Microsoft\Edge\User Data`，复用已有登录态。
+**目标**：验证并清理 ASCII 重定向相关代码，回退到直连用户默认 Edge 配置目录。
 
-**改动（2 处，仅 SystemConfig.java）**：
-
-1. **`ENABLE_ASCII_PROFILE_REDIRECT`** → `false`
-2. **修改非 ASCII 路径警告**：去掉"浏览器启动可能因中文路径失败"这类已被证伪的提示，改为中性提醒
-
-**其他文件不动**：`EdgeProfileResolver`、`PathUtils`、`SeleniumManagerCacheResolver` 等先保留，测试通过后统一清理。
+**Step 1：关开关测试（2 处改动，SystemConfig.java）**
+1. `ENABLE_ASCII_PROFILE_REDIRECT` → `false`
+2. 将非 ASCII 路径警告改为中性提醒（去掉"浏览器启动可能因中文路径失败"等已被证伪的提示）
 
 **测试**：
-
 ```bash
+mvn clean package
 java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
 ```
+预期：复用自己的 Edge 登录态，不弹登录页，直接进入评价流程。
 
-预期：复用自己的 Edge 登录态 → 不弹登录页 → 直接进入评价流程。
+**Step 2：若测试通过，清理无用代码**
+- `EdgeProfileResolver` 中的重定向分支
+- `PathUtils`
+- `SeleniumManagerCacheResolver`
+- `SystemConfig` 中 `PERSISTENT_ASCII_PROFILE_DIR`、`SELENIUM_MANAGER_CACHE_ENV_VAR` 等不再需要的常量
+- 删除 `BrowserManager` 中对上述工具类的引用
 
-**若测试不通过**：回退开关，重新排查。
-
-**测试通过后**：commit + 删除无用代码（EdgeProfileResolver 重定向分支、PathUtils、SeleniumManagerCacheResolver 警告、SystemConfig 相关常量、PERSISTENT_ASCII_PROFILE_DIR 等）。
+**建议 commit**：
+1. `config: 关闭 ASCII profile 重定向开关`
+2. `refactor: 删除 ASCII 重定向相关无用代码`
 
 ---
 
@@ -210,6 +212,7 @@ java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
 ## 说明
 
 - 前三个阶段按顺序进行，每个阶段完成后由用户在真实教务系统验证并 commit。
+- Phase 1 收尾可在 Phase 3 之前或之后进行，不影响主要流程。
 - Phase 4 是可选增强，可在前三个阶段稳定后再做。
 - 每个阶段内部若发现问题，可拆分成更小的 commit，但建议按阶段主题合并。
 
