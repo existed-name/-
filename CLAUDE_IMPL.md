@@ -10,16 +10,14 @@
 
 1. Question/Plan
     * @CLAUDE_OVERALL_PLAN.md 记录了该版本全局规划、该阶段初步实施计划
-    * 首先需要你从几个角度质疑 @CLAUDE_OVERALL_PLAN.md 对该阶段的设计
-    * 再从我这里拿到足够的需求信息
-    * 然后调整你的质疑问题、设计对应的解决方案
-    * 让几个 JudgeAgent 分别分析你提出的 1 个解决方案
-    * 你选择性吸取他们的建议
-    * 再规划实现方案
-    * 然后多个 JudgeAgent 分别从 `轻量程度, 可实现性, 方向正确性, 拓展维护性, 用户体验` 角度, 客观评价分析你的 Plan
-    * 你思考、吸取他们的建议, 优化 Plan
+    * 首先需要 QuestinAgent 质疑 @CLAUDE_OVERALL_PLAN.md 对该阶段的设计
+    * 然后 DesignAgent 设计对应的解决方案
+    * 你进行初步评估
+    * PlanAgent 再规划具体实现方案
+    * 然后 GrillAgent 分别从 `轻量程度, 可实现性, 方向正确性, 拓展维护性, 用户体验` 角度, 拷打 Plan
+    * 你整合 Final Impl Plan
 2. Impl
-    * 等我 **Approve Plan 后**多 ImplAgent 同步实现
+    * 多 ImplAgent 同步实现
     * 搭好需要的基础设施/公共组件
     * 实现该功能核心代码
     * 每个 ImplAgent 应当对自己负责的模块 Self-Check, 修复明显的语法/逻辑错误
