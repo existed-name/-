@@ -2,7 +2,7 @@
 
 ## 功能需求
 * 新版本: v1.0.1
-* 开发阶段: phase01-驱动管理与退出清理
+* 开发阶段: phase02-页面状态识别增强
 * 方向: **轻量级、极简方案、体验友好**
 
 ## 实现流程
@@ -37,6 +37,9 @@
       - @docs/Tech-Details.md 技术文档
       - @CLAUDE_OVERALL_PLAN.md 规划文档
       - @docs/Project-Summary.md
+    * 整理当前对话的上下文、重要信息
+      - 用于阶段总结( 纯干货 ) + 衔接下一阶段
+      - 放到 `dev-log/2026-07/phase{当前编号}-{phase主题}/context-to-next-phase.md`
 7. Commit
     * 等我确认该阶段测试通过后, 我们再来整理 commit message
 

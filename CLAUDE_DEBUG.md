@@ -5,7 +5,7 @@
 * Info → Analyze → Solution → Judge → Plan → Fix → Review → Test
 
 1. 读取测试记录
-    * @dev-log/2026-07/phase01-驱动管理与退出清理/test09-key.md
+    * @dev-log/2026-07/phase01-收尾-关闭数据目录重定向/test03.md
     * 控制台输出、浏览器反应
 2. 多个 AnalyzeAgent 从多维度解读测试记录, 向你汇报分析
     * Terminal 输出的格式是否整齐、信息是否清晰
@@ -21,6 +21,7 @@
     * 每个问题的解决方案由 1 个 JudgeAgent 评价分析
     * 整合最终解决方案
 4. 规划修复/优化 @CLAUDE_OVERALL_PLAN.md
+    * 如果需要的话, 再单独制订修复 Plan
 5. 分配任务给 FixAgent 修复对应的问题
 6. ReviewAgent 轻量级 Code Review
     * 向你汇报 Review 情况, 确定没有明显语法/逻辑问题

@@ -1,0 +1,80 @@
+文件: src/main/java/com/github/existed_name/courseevaluationautofiller/config/SystemConfig.java
+      src/main/java/com/github/existed_name/courseevaluationautofiller/core/EdgeProfileResolver.java
+      src/main/java/com/github/existed_name/courseevaluationautofiller/core/SeleniumManagerCacheResolver.java
+feat( v1.0.1_phase01_收尾 ): 恢复默认开启 ASCII 配置目录重定向, 修正中文路径启动失败说明与缓存提示
+
+* SystemConfig: 开关与注释修正
+  - ENABLE_ASCII_PROFILE_REDIRECT 从 false 改回 true
+  - 删除 "test07 已验证中文目录可用" 的过期注释
+  - 明确说明当前 Edge 150 + Selenium Manager 模式下, 非 ASCII 的 Edge user-data-dir 会导致 WebDriver 启动失败
+
+* EdgeProfileResolver: 锁检测逻辑复用
+  - 新增公共静态方法 isProfileLocked(String userDataDir), 供 BrowserManager 统一调用
+  - resolve() 内部复用该方法, 保持 SingletonLock 并发检测逻辑一致
+
+* SeleniumManagerCacheResolver: 警告文案更清晰
+  - 区分 "未设置 SE_CACHE_PATH 且用户主目录含中文" 与 "已设置但路径含非 ASCII 字符" 两种场景
+  - 明确提示设置后可避免驱动下载/解压阶段的中文路径问题
+
+* 测试发现 1 个问题
+  - 问题: 将 ENABLE_ASCII_PROFILE_REDIRECT 设为 false 后, 中文用户名用户直接使用默认 Edge 用户数据目录, EdgeDriver 启动报 session not created: Chrome instance exited
+    * 原因: Edge 150 + Selenium Manager 模式下, 非 ASCII 的 user-data-dir 在 DevTools/Chrome 启动阶段存在兼容性缺陷
+    * 解决方法: 将开关默认恢复为 true, 使用持久化 ASCII 目录; 如需直连默认目录, 仅建议用户名纯 ASCII 的高级/调试场景使用
+
+---
+
+文件: src/main/java/com/github/existed_name/courseevaluationautofiller/core/BrowserManager.java
+fix( v1.0.1_phase01_收尾 ): 启动前增加 SingletonLock 检测, 完善中文用户名启动失败提示
+
+* 启动前增加 profile 锁定检测
+  - configureBrowser() 在解析 user-data-dir 后、启动 EdgeDriver 前, 调用 EdgeProfileResolver.isProfileLocked(currentUserDataDir)
+  - 若未重定向到 ASCII 持久目录且原始目录被锁定, 提前抛出 IllegalStateException 并提示 "关闭所有 Microsoft Edge 窗口后重试"
+  - 避免等到 WebDriver 启动后才报 DevToolsActivePort file doesn't exist 等难以定位的错误
+
+* 启动失败提示完善
+  - WebDriverException catch 块新增第 4 条原因: "用户名包含非 ASCII 字符(如中文)且 ASCII 配置目录重定向未开启"
+  - 增加建议操作: "若用户名含中文, 请确认 SystemConfig.ENABLE_ASCII_PROFILE_REDIRECT 为 true"
+
+* 代码注释同步
+  - 类级 JavaDoc 补充 Phase 1 要点: 驱动管理、profile 重定向、进程清理
+
+---
+
+文件: CLAUDE.md
+      docs/Tech-Details.md
+docs( v1.0.1_phase01_收尾 ): 同步 ASCII 重定向默认开启与相关技术说明
+
+* CLAUDE.md
+  - 同步 ENABLE_ASCII_PROFILE_REDIRECT 默认 true 的描述
+  - 修正 AUTO_CLOSE_BROWSER 默认 false 的说明(结束后保持开启)
+
+* docs/Tech-Details.md
+  - 修正目录结构与正文标题对应
+  - SE_CACHE_PATH 示例路径统一为 C:\ProgramData\SeleniumCache
+  - Phase 1 / 非 ASCII 用户名方案描述修正
+  - 代码块中中文引号统一, 避免文档渲染异常
+
+* 备注
+  - README.md 版本号等内容已同步修改, 按项目约定与 Release-Notes 一同在发布前统一提交
+
+---
+
+文件: CLAUDE_COMMIT.md
+      CLAUDE_DEBUG.md
+      CLAUDE_IMPL.md
+      dev-log/2026-07/phase01-收尾-关闭数据目录重定向/test01-close-redirect.md
+      dev-log/2026-07/phase01-收尾-关闭数据目录重定向/test02.md
+      dev-log/2026-07/phase01-收尾-关闭数据目录重定向/test03.md
+      dev-log/2026-07/phase01-收尾-关闭数据目录重定向/commit-message.txt
+docs( v1.0.1_phase01_收尾 ): 记录 Phase 1 收尾测试与问题排查过程
+
+* 开发过程文档更新
+  - CLAUDE_COMMIT.md / CLAUDE_DEBUG.md / CLAUDE_IMPL.md 按 Phase 1 收尾阶段同步说明、调试流程与实现流程
+
+* 测试记录归档
+  - test01-close-redirect.md: 记录关闭 ASCII 重定向后 EdgeDriver 启动失败的完整控制台输出
+  - test02.md: 复现关闭重定向后浏览器可启动但无法复用登录态、最终仍失败的情况
+  - test03.md: 记录恢复 ASCII 重定向后主流程跑通, 以及手动关闭窗口导致的 StaleElement 等意外中断
+
+* 备注
+  - docs/Release-Notes.md 仍在整理 v1.0.1 发布说明, 本次不纳入提交
