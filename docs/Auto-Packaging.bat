@@ -1,4 +1,5 @@
 @echo off
+REM [DEPRECATED] 此脚本已废弃，请使用项目根目录的 Auto-Packaging.bat
 chcp 65001 >nul
 setlocal EnableDelayedExpansion
 
