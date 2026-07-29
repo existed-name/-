@@ -4,6 +4,9 @@
 # Auto-Packaging.bat 打包
 Packaging/
 
+# claude code 临时报告文档
+draft/
+
 ### IDE ###
 .idea/
 

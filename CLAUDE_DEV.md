@@ -1,16 +1,5 @@
 # claude code 开发约束
 
-## 组织 workflow
-* 开启**多 Agent 分工协作**、提高效率
-  - 包括批量/多文件探索、审查、修改操作
-  - Agent 数量无上限, 根据任务量分配 Agent
-* 你作为主 Agent, 统筹全局 & 决策整合
-  - 具体 Impl、Review、Test、Fix 交给 subAgent, 你利用好全局视角进行 Question、Design/Plan、Assign、Judge、Summary
-  - 记得提醒 subAgent `需不需要补充信息`, 避免 subAgent 缺少信息
-  - tips: 对于设计/讨论辩论/检查, 可多 Agent 从多个维度思考、整合优点, 避免考虑不到位
-  - 此外, 如果本次任务对象为 `单份文档的多个模块, 且修改量比较大`, 就可以多 Agent 写 1 个模块的草稿文件 + 你来审核整合
-* 组织 workflow 时**无需顾虑 claude code Context** 已满 / 快满, 我会自行 `/compact`
-
 ## 注释与日志
 * **一定写清楚注释**: what, 部分情况可以写清楚 why
 * 提醒可能的 bug、拓展点

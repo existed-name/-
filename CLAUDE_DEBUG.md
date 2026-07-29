@@ -5,7 +5,7 @@
 * Info → Analyze → Solution → Judge → Plan → Fix → Review → Test
 
 1. 读取测试记录
-    * @dev-log/2026-07/phase01-收尾-关闭数据目录重定向/test03.md
+    * @dev-log/2026-07/phase04-打包脚本与发布流程优化/test04.md
     * 控制台输出、浏览器反应
 2. 多个 AnalyzeAgent 从多维度解读测试记录, 向你汇报分析
     * Terminal 输出的格式是否整齐、信息是否清晰
@@ -26,7 +26,8 @@
 6. ReviewAgent 轻量级 Code Review
     * 向你汇报 Review 情况, 确定没有明显语法/逻辑问题
     * 你根据情况, 判断是否需要修复问题, 并分配 FixAgent 修复需要修复的问题
-7. 我来 Test
+7. 我来测: 启动脚本、测试评价课程
+    * 其他内容直接交给你们测试, 比如打包脚本
 
 ## 开发约束
 * @CLAUDE_DEV.md
