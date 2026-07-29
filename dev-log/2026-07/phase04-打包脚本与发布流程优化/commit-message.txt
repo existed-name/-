@@ -1,0 +1,90 @@
+# 列举文件
+文件: Auto-Packaging.bat, docs/Auto-Packaging.bat, .gitignore
+# type( v1.0.1_phase04_packaging-script )
+feat( v1.0.1_phase04_packaging-script ): 将打包脚本从 docs/ 移至项目根目录，实现全自动一键打包
+
+* 新打包脚本 Auto-Packaging.bat（项目根目录，与 pom.xml 同层）
+  - 内嵌 mvn clean package → jlink jre → jpackage app-image → jpackage exe 全链路
+  - 版本号自动提取：findstr 从 pom.xml 解析为主方案，mvn help:evaluate 兜底
+  - APP_VERSION（发布版本号）在脚本顶部独立维护，与 pom.xml <version> 解耦
+  - 固定模块列表（MODULES 变量），避免对 Fat JAR 反复运行 jdeps
+  - WiX Toolset 自动检测（where candle.exe + 公共安装路径兜底），无 WiX 时跳过 exe 步骤并输出提示
+  - 输出统一到 Packaging/{jre, app-image, exe}/ 目录，不再分散到 jpackage_input/jpackage_output
+
+* 错误处理全面升级
+  - 每个步骤结束后检查 errorlevel，失败时输出中文 [ERROR] + 可能原因 + 解决方法
+  - Maven 构建后校验目标 JAR 文件是否存在，防止 Shade 插件配置错误
+  - jlink 失败提示模块列表/磁盘空间方向
+  - jpackage 失败提示 JAR/图标路径、WiX 版本、权限方向
+
+* 旧脚本过渡方案
+  - docs/Auto-Packaging.bat 顶部添加 REM [DEPRECATED] 标记，不再维护
+  - 新脚本启动时检测 docs/Auto-Packaging.bat 是否存在，提示用户迁移
+
+* .gitignore 添加 Packaging/ 排除，避免打包产物误提交
+
+* 测试发现 5 轮问题及修复
+  - test01: LF 换行符导致 cmd.exe 解析错乱
+    * 原因：ImplAgent 在 Git Bash 下创建脚本，行尾为 LF（Unix 风格），但 cmd.exe 要求 CRLF
+    * 解决方法：LF → CRLF 换行符转换
+  - test02: :: 中文注释被当作命令执行 + JAR 命名模式脆弱
+    * 原因1：:: 是标签（label）不是注释，UTF-8 中文被 GBK 误读后标签语法断裂，内容被当作命令
+    * 原因2：JAR_NAME 硬编码 V{version}，artifactId 中的 V1.0 不是版本号
+    * 解决1：所有 :: 替换为 REM（23 处）+ 中文 REM 改为英文（避免令牌化断裂）
+    * 解决2：从 pom.xml 提取 artifactId 动态拼接 JAR_NAME
+    * 解决3：findstr tokens=2 → tokens=3（XML 标签内容在第 3 个令牌）
+  - test03: REM 中文注释仍被当作命令执行
+    * 原因：REM 的参数经过令牌化，UTF-8 中文被 GBK 误读后令牌断裂
+    * 解决方法：所有 REM 中文文本改为英文（echo 中文正常，因 echo 参数直通透传）
+  - test04: ^| 在 if 块内转义失败 + mvn 在 for /f 管道中抛出异常
+    * 原因1：^| 在 if () 块 + chcp 65001 + UTF-8 组合下转义失败
+    * 原因2：Maven 3.9.11 在 cmd for /f 管道中抛出 LifecyclePhaseNotFoundException，退出码 0 不传播
+    * 解决1：echo ^| → echo -
+    * 解决2：findstr XML 解析升为主方案，mvn help:evaluate 降为 fallback + null 防护
+  - test05: 全部通过
+    * 全链路：mvn clean package → jlink → jpackage app-image → jpackage exe
+    * 版本号正确、无中文解析错误、无管道转义问题
+
+---
+
+# 列举文件
+文件: CLAUDE_OVERALL_PLAN.md
+# type( v1.0.1_phase04_plan )
+docs( v1.0.1_phase04_plan ): 版本规划切分与 Phase 4 Final Impl Plan
+
+* 将原单一 v1.0.1 规划拆分为 v1.0.1 / v1.1.0 双版本
+  - v1.0.1: Edge 优化版（Phase 1-4），本次发布
+  - v1.1.0: Chrome 浏览器支持，待 v1.0.1 发布稳定后启动
+
+* Phase 4 新增 Final Impl Plan（GrillAgent 拷打后整合优化）
+  - 脚本位置：项目根目录，直接 .\Auto-Packaging.bat 运行
+  - 输入来源：直接读取 target/ 下 Fat JAR，不需手动创建 jpackage_input/
+  - 输出目录结构：Packaging/{jre, app-image, exe}/
+  - 版本号管理：JAR 版本从 pom.xml 自动提取，APP_VERSION 独立维护
+  - 全自动化流程 5 步详解（环境准备 → Maven 构建 → jlink → app-image → exe）
+  - 验收标准清单
+
+---
+
+# 列举文件
+文件: CLAUDE_DEV.md, CLAUDE_DEBUG.md
+# type( v1.0.1_phase04_dev-docs )
+docs( v1.0.1_phase04_dev-docs ): 更新开发约束文档与调试文档
+
+* CLAUDE_DEV.md: 移除已迁移至 skill 的多 Agent 协作章节
+
+* CLAUDE_DEBUG.md: 更新测试记录引用路径为 phase04
+
+---
+
+# 列举文件
+文件: （dev-log 过程记录文件不列入文件列表，仅作 reference 提及）
+# type( v1.0.1_phase04_dev-log )
+docs( v1.0.1_phase04_dev-log ): 添加 Phase 4 打包脚本测试与过程记录
+
+* 添加测试记录 ，覆盖打包脚本全链路测试
+  - test01: 首次打包脚本全终端环境测试，发现 LF 换行符问题
+  - test02: :: 中文注释解析为命令 + JAR 命名硬编码问题
+  - test03: REM 中文注释令牌化断裂问题
+  - test04: ^| 转义失败 + mvn for /f 管道兼容性问题
+  - test06: 最终全链路验证通过
