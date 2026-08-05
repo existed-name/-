@@ -25,7 +25,7 @@ mvn clean package
 运行打包好的 JAR：
 
 ```bash
-java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
+java -jar target/Course-Evaluation-AutoFiller-1.0.1.jar
 ```
 
 仅编译：

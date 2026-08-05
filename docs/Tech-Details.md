@@ -159,10 +159,10 @@ Selenium 提供了统一的浏览器自动化 API。本项目只使用 Edge，�
 mvn clean package
 ```
 
-产物为 `target/Course-Evaluation-AutoFillerV1.0-1.0.jar`，可直接运行：
+产物为 `target/Course-Evaluation-AutoFiller-1.0.1.jar`，可直接运行：
 
 ```bash
-java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
+java -jar target/Course-Evaluation-AutoFiller-1.0.1.jar
 ```
 
 ---
@@ -1171,7 +1171,7 @@ public final class SystemConfig {
 ### 11.2 运行 Fat JAR
 
 ```bash
-java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar
+java -jar target/Course-Evaluation-AutoFiller-1.0.1.jar
 ```
 
 运行前需确保：

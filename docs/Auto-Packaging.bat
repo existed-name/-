@@ -18,7 +18,7 @@ echo [STEP 1/4] 分析 JAR 依赖模块...
 
 :: 先把 jdeps 输出存到临时文件，再读取最后一行（模块列表）
 jdeps --ignore-missing-deps --print-module-deps ^
-./jpackage_input/Course-Evaluation-AutoFillerV1.0-1.0.jar > temp_modules.txt
+./jpackage_input/Course-Evaluation-AutoFiller-1.0.1.jar > temp_modules.txt
 
 if errorlevel 1 (
     echo [ERROR] jdeps 分析失败！
@@ -62,7 +62,7 @@ jpackage ^
   --app-version 1.0 ^
   --icon ./logo.ico ^
   --input  ./jpackage_input^
-  --main-jar Course-Evaluation-AutoFillerV1.0-1.0.jar ^
+  --main-jar Course-Evaluation-AutoFiller-1.0.1.jar ^
   --main-class com.github.existed_name.courseevaluationautofiller.AutoEvaluationMain ^
   --runtime-image ./v1.0-jre ^
   --win-console ^
@@ -87,7 +87,7 @@ jpackage ^
   --app-version 1.0 ^
   --icon ./logo.ico ^
   --input  ./jpackage_input^
-  --main-jar Course-Evaluation-AutoFillerV1.0-1.0.jar ^
+  --main-jar Course-Evaluation-AutoFiller-1.0.1.jar ^
   --main-class com.github.existed_name.courseevaluationautofiller.AutoEvaluationMain ^
   --runtime-image ./v1.0-jre ^
   --win-shortcut ^
