@@ -88,3 +88,70 @@ docs( v1.0.1_phase04_dev-log ): 添加 Phase 4 打包脚本测试与过程记录
   - test03: REM 中文注释令牌化断裂问题
   - test04: ^| 转义失败 + mvn for /f 管道兼容性问题
   - test06: 最终全链路验证通过
+
+---
+
+# 列举文件
+文件: Auto-Packaging.bat
+# type( v1.0.1_phase04_packaging-fixes )
+feat( v1.0.1_phase04_packaging-fixes ): 修复打包脚本汇总区 echo 解析错误，安装器支持自选目录并补充首启提示
+
+* 修复 Step 5 产物汇总区 echo 行尾解析错误
+  - 原因：中文全角冒号（：）紧贴 CRLF 行尾，cmd.exe 令牌化时将冒号后的路径片段误解析为命令，出现 'ckaging' is not recognized 报错
+  - 解决：4 处汇总区 echo 行末尾补一个 ASCII 半角空格，隔开全角冒号与 CRLF
+
+* Step 4 jpackage 新增 --win-dir-chooser
+  - 允许用户在安装 EXE 时自选目标目录（test05 反馈优化）
+
+* Step 5 汇总区新增首次启动等待提示
+  - 说明 Selenium Manager 首次需联网下载驱动，程序启动可能需等待 30-60 秒
+
+---
+
+# 列举文件
+文件: src/main/java/com/github/existed_name/courseevaluationautofiller/config/SystemConfig.java, src/main/java/com/github/existed_name/courseevaluationautofiller/core/DataExtractor.java
+# type( v1.0.1_phase04_pagedetect )
+feat( v1.0.1_phase04_pagedetect ): 识别"不是评教时间"页面状态，列表解析失败时输出页面正文片段
+
+* SystemConfig.PAGE_ERROR_PATTERNS XPath 修正
+  - "当前不是评教时间" → "不是评教时间"
+  - 原因：实际页面文字为"不是评教时间"（无"当前"二字），原 XPath 无法匹配，评教未开放时只报"未找到评价表格"
+  - 解决：改为匹配"不是评教时间"，命中后输出友好提示"当前不在评教时间内，请等待评教开放后再运行"
+
+* DataExtractor.printDebugInfo() 添加 catch-all 兜底
+  - 所有表格 XPath 均失败时，通过 JavascriptExecutor 提取 document.body.innerText 前 300 字并逐行输出
+  - 帮助用户直接看到页面实际内容，区分"非评教时间"与页面结构变化
+  - JS 执行失败时静默忽略，不影响主流程
+
+---
+
+# 列举文件
+文件: dev-log/2026-07/phase04-打包脚本与发布流程优化/test05-auto-fill.md, dev-log/2026-07/phase04-打包脚本与发布流程优化/test07-packaging-retest.md, dev-log/2026-07/phase04-打包脚本与发布流程优化/test08-preview.md, dev-log/2026-07/phase04-打包脚本与发布流程优化/context-to-next-phase.md, dev-log/2026-07/phase04-打包脚本与发布流程优化/commit-message.txt
+# type( v1.0.1_phase04_dev-log )
+docs( v1.0.1_phase04_dev-log ): 添加 Phase 4 补充测试记录与阶段上下文转移文档
+
+* 补充测试记录 ，覆盖页面状态识别与打包脚本修复回归
+  - test05: 实际运行 app 发现"不是评教时间"提示未被识别，并反馈安装目录可选需求
+  - test07: Auto-Packaging.bat 三项修复回归验证（echo 行尾空格 / --win-dir-chooser / 首启等待提示）
+  - test08: 评教未开放场景下验证 pagedetect 识别与友好提示，绿色版/安装器安装体验确认
+
+* 新增阶段上下文转移文档 context-to-next-phase.md
+  - 汇总 Phase 4 关键决策、踩坑发现、未解决问题与下一步计划，供下一阶段直接复用
+  - 同步更新 commit-message.txt 分批结构（本批次与其后文档批次）
+
+---
+
+# 列举文件
+文件: AI-Prompt/skills/multi-agent-strategy/SKILL.md, CLAUDE_COMMIT.md, CLAUDE_DEBUG.md
+# type( v1.0.1_phase04_dev-docs )
+docs( v1.0.1_phase04_dev-docs ): 更新多 Agent 协作 skill、提交规范与调试文档
+
+* AI-Prompt/skills/multi-agent-strategy/SKILL.md: 多 Agent 协作策略更新
+  - 明确 MainAgent 核心约束与"小任务可亲自执行"的例外，扩充 Agent prompt 必备要素
+  - 新增整理上下文总结文档（context-to-next-phase）职责说明
+
+* CLAUDE_COMMIT.md: BEFORE_COMMIT 流程与 COMMIT 分批策略重写
+  - 新增整理上下文步骤（context-to-next-phase.md + ReviewAgent 检查）
+  - 分批策略重构为 基础设施/功能核心/技术文档/过程记录 四类
+
+* CLAUDE_DEBUG.md: 测试记录引用更新为 test08-preview.md
