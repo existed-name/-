@@ -217,6 +217,7 @@ if "%WIX_AVAILABLE%"=="true" (
         --runtime-image Packaging\jre ^
         --win-shortcut ^
         --win-menu ^
+        --win-dir-chooser ^
         --win-console ^
         --java-options "-Dfile.encoding=UTF-8" ^
         --java-options "-Dsun.stdout.encoding=UTF-8" ^
@@ -249,7 +250,7 @@ echo.
 REM Get JAR size
 set JAR_SIZE=0
 for %%i in ("target\%JAR_NAME%") do set JAR_SIZE=%%~zi
-echo [1] Fat JAR（可直接运行）：
+echo [1] Fat JAR（可直接运行）： 
 echo     路径：target/%JAR_NAME%
 if not !JAR_SIZE!==0 (
     set /a JAR_SIZE_KB=!JAR_SIZE!/1024
@@ -257,17 +258,17 @@ if not !JAR_SIZE!==0 (
 )
 echo.
 
-echo [2] 剪裁 JRE（中间产物，供 app-image/exe 使用）：
+echo [2] 剪裁 JRE（中间产物，供 app-image/exe 使用）： 
 echo     路径：Packaging/jre/
 echo.
 
-echo [3] 应用镜像（绿色免安装版）：
+echo [3] 应用镜像（绿色免安装版）： 
 echo     路径：Packaging/app-image/课程评价收割机/
 echo     运行：直接执行 Packaging/app-image/课程评价收割机/课程评价收割机.exe
 echo.
 
 if "%WIX_AVAILABLE%"=="true" (
-    echo [4] EXE 安装包：
+    echo [4] EXE 安装包： 
     echo     路径：Packaging/exe/
     echo.
 )
@@ -275,6 +276,7 @@ if "%WIX_AVAILABLE%"=="true" (
 echo ------------------------------
 echo [提示] 中间产物（Packaging/jre/、Packaging/app-image/）如不再需要可手动删除
 echo [提示] 最终发布仅需：target/*.jar + Packaging/exe/
+echo [提示] 首次启动可能需要等待 30-60 秒（Selenium Manager 首次需下载驱动）
 echo ------------------------------
 echo.
 
