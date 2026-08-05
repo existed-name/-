@@ -5,8 +5,8 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.github.existed_name</groupId>
-    <artifactId>Course-Evaluation-AutoFillerV1.0</artifactId>
-    <version>1.0</version>
+    <artifactId>Course-Evaluation-AutoFiller</artifactId>
+    <version>1.0.1</version>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -28,8 +28,8 @@
             <version>${selenium.version}</version>
         </dependency>
 
-        <!-- SLF4J 日志门面（避免 Selenium 的日志警告） -->
-        <!-- 注意：Phase 3 会迁移到 logback-classic，届时替换此依赖 -->
+        <!-- SLF4J 日志门面：提供 SLF4J 绑定，避免 Selenium 输出 "No SLF4J providers found" 警告 -->
+        <!-- 说明：曾评估迁移到 logback-classic（Phase 3），因 CLI 工具 ROI 低已跳过，保留 slf4j-simple -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
