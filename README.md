@@ -5,9 +5,9 @@
   <img src="https://img.shields.io/badge/Selenium-4.40.0-green.svg?logo=selenium&logoColor=white" />
   <img src="https://img.shields.io/badge/Browser-Edge-blue.svg?logo=microsoftedge&logoColor=white" />
   <img src="https://img.shields.io/badge/Build%20Tool-Maven-orange.svg?logo=apachemaven&logoColor=white" />
-  <img src="https://img.shields.io/badge/OS-Windows-blueviolet.svg?logo=windows&logoColor=white" />
+  <img src="https://img.shields.io/badge/OS-Windows11-blueviolet.svg?logo=windows&logoColor=white" />
   <br>
-  <img src="https://img.shields.io/badge/Release-v1.0.0-success.svg" />
+  <img src="https://img.shields.io/badge/Release-v1.0.1-success.svg" />
   <img src="https://img.shields.io/badge/License-GPL%203.0-blue.svg?logo=gnu&logoColor=white" />
   <br>
   <img src="/assets/images/logo.ico" />
@@ -51,11 +51,11 @@
 请前往 [Releases 页面](https://github.com/existed-name/Course-Evaluation-AutoFiller/releases)(**发布界面有详细使用说明**)  
 下载最新版本：
 
-| 文件名 | 适用场景 |
-| :--- | :--- |
-| `Course-Evaluation-AutoFillerV1.0.0.zip` | **推荐使用**。解压即用，内含运行环境。 |
-| `Course-Evaluation-AutoFillerV1.0.0.exe` | 安装器。适合喜欢桌面快捷方式的同学。 |
-| `Course-Evaluation-AutoFillerV1.0.0.jar` | 进阶使用。适合已安装 Java 环境的开发者。 |
+| 文件名                                      | 适用场景                             |
+|:-----------------------------------------|:---------------------------------|
+| `Course-Evaluation-AutoFiller-1.0.1.exe` | 安装器, 最通用, 自动注册、生成桌面快捷方式, 适合大部分同学 |
+| `Course-Evaluation-AutoFiller-1.0.1.zip` | 绿色安装包, 解压即用, 适合临时体验、多版本共存        |
+| `Course-Evaluation-AutoFiller-1.0.1.jar` | 适合已安装 Java 环境的同学                 |
 
 </details>
 
@@ -101,16 +101,19 @@
 <h2>📃 仓库文件说明</h2>
 </summary>
 
-1. `AI-Prompt`: 开发中使用的AI提示词
-2. `dev-log`: 开发日志, 记录我的思考、排查过程
+1. `AI-Prompt`: 开发中使用的 AI 提示词, 包括 SKILL
+2. `dev-log`: 开发日志, 记录我的思考、测试、排查过程
 3. `docs`:
-   * `Tech-Details.md`: 技术点
-   * `Auto-Packaging.bat`: 自动打包批处理文件( 可用记事本打开查看代码 )
-5. `src/main`: 源码
+   * `Project-Summary.md`: 项目概览, 整理了核心技术点、功能流程等内容
+   * `Tech-Details.md`: 详细的技术点讲解
+   * `Auto-Packaging.bat`
+     - 自动打包批处理文件
+     - 原文件已弃用, 新文件位于项目根目录, 可直接生成 jar 包、运行环境、安装器、绿色安装包
+4. `src/main`: 源码
    * 无测试代码(`Test`)
-   * `resources`包内为`msedgedriver.exe`
+   * `resources`包内的 `msedgedriver.exe` 已去掉, 由 selenium manager 自动下载 EdgeDriver( 虽然说没感觉脚本体积变小了 )
    * 下载源码的同学可在`config`包的`SystemConfig`类的最下面修改`DEFAULT_COMMENT`(填写的评语)
-6. `pom.xml`、`dependency-reduced-pom.xml`: 项目依赖
+5. `pom.xml`: 项目依赖
 
 </details>
 
@@ -125,6 +128,7 @@
 2. **如果你觉得好用，请给个 ⭐️ Star 吧！**   
 
 3. **特别鸣谢**: 所有参与本项目规划、开发、维护的AI
+   * claude code: v1.0.1 及后续新版本开发
    * <a href="https://claude.ai/new"> ClaudeSonnet4.5 </a>: 开发模块2以及后续整个脚本、技术点文档编写
    * <a href="https://gemini.google.com/app"> Gemini3 </a>: 项目规划、编写模块1&2的提示词、技术讲解、Readme模板编写
    * <a href="https://www.kimi.com/"> KimiK2.5 </a>: 模块1的开发、bug 修复、总结, 编写打包批处理文件, 部分技术讲解, 优化徽章墙
