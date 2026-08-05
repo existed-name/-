@@ -3,6 +3,7 @@ package com.github.existed_name.courseevaluationautofiller.core;
 import com.github.existed_name.courseevaluationautofiller.config.SystemConfig;
 import com.github.existed_name.courseevaluationautofiller.model.CourseEvaluation;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -282,6 +283,22 @@ public class DataExtractor {
         System.err.println("│ 调试信息:");
         System.err.println("│ URL:  " + driver.getCurrentUrl());
         System.err.println("│ 标题: " + driver.getTitle());
+
+        // 提取页面正文片段作为 catch-all 兜底
+        try {
+            JavascriptExecutor js = (JavascriptExecutor) driver;
+            String pageText = (String) js.executeScript(
+                    "return document.body.innerText.substring(0, 300)");
+            if (pageText != null && !pageText.trim().isEmpty()) {
+                System.err.println("│ 正文片段:");
+                for (String line : pageText.split("\\n")) {
+                    System.err.println("│ " + line.trim());
+                }
+            }
+        } catch (Exception ignored) {
+            // 静默忽略 JS 执行失败
+        }
+
         System.err.println("└─────────────────────────────────");
     }
 }

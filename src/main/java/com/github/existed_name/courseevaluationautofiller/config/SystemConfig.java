@@ -203,7 +203,7 @@ public final class SystemConfig {
      */
     public static final PageErrorPattern[] PAGE_ERROR_PATTERNS = {
             new PageErrorPattern(
-                    "//*[@id='contentArea' or @id='Questionnaire']//*[contains(., '当前不是评教时间')]",
+                    "//*[@id='contentArea' or @id='Questionnaire']//*[contains(., '不是评教时间')]",
                     "当前不在评教时间内，请等待评教开放后再运行"
             ),
     };
