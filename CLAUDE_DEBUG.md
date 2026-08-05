@@ -5,7 +5,7 @@
 * Info → Analyze → Solution → Judge → Plan → Fix → Review → Test
 
 1. 读取测试记录
-    * @dev-log/2026-07/phase04-打包脚本与发布流程优化/test04.md
+    * @dev-log/2026-07/phase04-打包脚本与发布流程优化/test08-preview.md
     * 控制台输出、浏览器反应
 2. 多个 AnalyzeAgent 从多维度解读测试记录, 向你汇报分析
     * Terminal 输出的格式是否整齐、信息是否清晰
