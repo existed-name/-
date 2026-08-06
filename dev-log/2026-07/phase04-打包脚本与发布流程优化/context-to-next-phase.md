@@ -3,11 +3,11 @@
 ## 1. 项目基本信息
 
 - **名称**：Course-Evaluation-AutoFiller（课程评价收割机）
-- **版本**：v1.0.1（Edge 优化版，待用户确认发布）
+- **版本**：v1.0.1（Edge 优化版，已发布）
 - **技术栈**：Java 21、Maven（单模块）、Selenium 4.40.0、Microsoft Edge、jlink + jpackage
 - **主类**：`com.github.existed_name.courseevaluationautofiller.AutoEvaluationMain`
 - **构建**：`mvn clean package`
-- **运行**：`java -jar target/Course-Evaluation-AutoFillerV1.0-1.0.jar`
+- **运行**：`java -jar target/Course-Evaluation-AutoFiller-1.0.1.jar`
 - **一键打包**：项目根目录 `.\Auto-Packaging.bat`（全自动：mvn → jlink → app-image → exe）
 
 ## 2. 当前阶段状态
@@ -21,22 +21,28 @@
 **实际完成**：
 - 脚本位于项目根目录（与 `pom.xml` 同层），直接 `.\Auto-Packaging.bat` 运行。
 - 内嵌 `mvn clean package` → `jlink` 剪裁 JRE → `jpackage app-image` → `jpackage exe` 全链路，输出统一到 `Packaging/{jre, app-image, exe}/`。
-- 版本号自动提取：`findstr` 从 pom.xml 解析为主方案，`mvn help:evaluate` 兜底；`APP_VERSION`（发布版本号）独立维护（当前 `1.0.1`）。
+- 版本号自动提取：`findstr` 从 pom.xml 解析为主方案，`mvn help:evaluate` 兜底；`APP_VERSION`（发布版本号）与 pom.xml `<version>` 统一为 `1.0.1`（原设计曾解耦 pom=1.0 / APP_VERSION=1.0.1，后为版本统一改为一致）。
 - WiX Toolset 自动检测（`where candle.exe` + 公共安装路径兜底），无 WiX 时跳过 exe 步骤并输出提示。
 - 错误处理全面升级：每步检查 `errorlevel`，失败输出中文 `[ERROR]` + 可能原因 + 解决方法。
 - 旧脚本过渡：`docs/Auto-Packaging.bat` 顶部加 `REM [DEPRECATED]` 标记并检测提示。
+
+**本阶段后续收尾项（均已提交完成）**：
+- **pom.xml 改名**：artifactId `Course-Evaluation-AutoFillerV1.0` → `Course-Evaluation-AutoFiller`（去掉 V1.0，消除 JAR 命名混乱）；version `1.0` → `1.0.1`（与分支/发布版本对齐，slf4j 注释同步更新）。
+- **dependency-reduced-pom.xml**：停止版本库跟踪（Shade 构建产物，回归 .gitignore）。
+- **README / Release-Notes 最终修订**：资产命名统一、移除过期 EdgeDriver 144 版本说明、数据目录中文/英文场景说明、安装器"散装复制不建子文件夹"用法说明——已通过 Final Review。
+- **v1.0.1 发布完成**：已 push / merge / release，分支状态为 main。
 
 **测试轮次**：test01 ~ test08 全部完成，最终 test07（打包脚本增补回归）与 test08（人工全流程验收）均通过。
 
 ### v1.0.1 各阶段总览（CLAUDE_OVERALL_PLAN.md）
 
 ```
-v1.0.1 (当前分支，即将发布)
+v1.0.1 (已发布，已合并至 main)
   ├── Phase 1: 驱动管理与退出清理            ✅ 已实现
   ├── Phase 1 收尾: ASCII 重定向              ✅ 已实现（保留开关，不关闭）
   ├── Phase 2: 页面状态识别增强                ✅ 已实现
   ├── Phase 3: 日志框架迁移                    ⛔ 已跳过（ROI 为负）
-  └── Phase 4: 打包脚本与发布流程优化          ✅ 本次实现
+  └── Phase 4: 打包脚本与发布流程优化          ✅ 已实现并发布
 
 v1.1.0 (下一版本规划)
   └── Chrome 浏览器支持                        📋 待 v1.0.1 发布稳定后启动
@@ -48,7 +54,7 @@ v1.1.0 (下一版本规划)
 |--------|----------|
 | 打包脚本位置 | 项目根目录 `./Auto-Packaging.bat`，与 pom.xml 同层 |
 | 版本号来源 | `findstr` 解析 pom.xml 为主，`mvn help:evaluate` 仅作兜底（见发现 4/7） |
-| APP_VERSION（发布版本号） | 脚本内独立硬编码 `1.0.1`，与 pom.xml `<version>`（代码版本 `1.0`）解耦，发布新版本时手动更新 |
+| APP_VERSION（发布版本号） | 与 pom.xml `<version>` 统一为 `1.0.1`（不再解耦）。原设计曾让 pom=`1.0`、APP_VERSION=`1.0.1` 解耦，后为版本统一改为一致 |
 | JRE 模块列表 | 脚本顶部固定 `MODULES` 变量（由 v1.0 环境 `jdeps --print-module-deps` 生成），避免反复跑 jdeps |
 | EXE 生成 | 依赖 WiX Toolset，自动检测；未安装时跳过 Step 4 不报错 |
 | 安装器 | jpackage `--type exe`，含 `--win-dir-chooser`（用户可选安装目录）、`--win-shortcut`、`--win-menu` |
@@ -124,6 +130,7 @@ v1.1.0 (下一版本规划)
 | 列表解析 | `src/main/java/.../core/DataExtractor.java` |
 | 浏览器生命周期 | `src/main/java/.../core/BrowserManager.java` |
 | Maven 配置 | `pom.xml` |
+| Shade 产物（忽略） | `dependency-reduced-pom.xml`（构建生成，已被 .gitignore 排除） |
 
 ## 7. 环境信息
 
@@ -137,13 +144,12 @@ v1.1.0 (下一版本规划)
 
 ## 8. 下一步计划
 
-1. **v1.0.1 发布（待用户确认）**
-   - 当前工作区有未提交改动，发布前建议按主题提交：
-     - `feat`：Auto-Packaging.bat 三项修复（汇总区行尾空格、`--win-dir-chooser`、首次启动提示）
-     - `feat` / `fix`：SystemConfig `PAGE_ERROR_PATTERNS` XPath 宽松化 + DataExtractor 正文片段调试兜底
-     - `docs`：test05 / test07 / test08 测试记录归档
-   - 发布前补 README 说明：安装器"复制文件到指定目录不建子文件夹"的用法。
-2. **v1.1.0 — Chrome 浏览器支持（v1.0.1 发布稳定后启动）**
+1. **v1.0.1 发布 — ✅ 已完成**
+   - v1.0.1 已 push / merge / release，分支状态为 main。
+   - 原列出的未提交改动已全部按主题提交完成：Auto-Packaging.bat 三项修复（汇总区行尾空格、`--win-dir-chooser`、首次启动提示）、pagedetect 页面状态识别（SystemConfig `PAGE_ERROR_PATTERNS` XPath 宽松化 + DataExtractor 正文片段调试兜底）、test05 / test07 / test08 测试记录归档。
+   - README / Release-Notes 已补安装器"复制文件到指定目录不建子文件夹"用法说明，并通过 Final Review。
+   - 下一步直接进入 v1.1.0。
+2. **v1.1.0 — Chrome 浏览器支持（v1.0.1 已发布，可直接启动）**
    - 新增 `BrowserType` 枚举（EDGE / CHROME）；`SystemConfig` 增加 `BROWSER_TYPE` 与 Chrome 用户数据目录配置。
    - 重构 `BrowserManager` 提取浏览器层抽象，按类型创建 `EdgeDriver` / `ChromeDriver`；Selenium Manager 自动处理驱动下载。
    - `pom.xml` 按需添加 `selenium-chrome-driver` 依赖。
